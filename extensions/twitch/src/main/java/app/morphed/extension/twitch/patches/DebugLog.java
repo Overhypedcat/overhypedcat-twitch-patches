@@ -19,6 +19,8 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalTime;
@@ -29,6 +31,7 @@ import java.util.Date;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
@@ -66,6 +69,8 @@ public final class DebugLog {
     /** The file a flush is on its way for, or null; only touched on the IO thread. */
     private static Writer flushTarget;
     private static boolean checkedOnStart;
+    /** Whether crashes are caught for the log; once per process, while any log has run. */
+    private static boolean crashesHooked;
 
     private DebugLog() {
     }
@@ -241,6 +246,7 @@ public final class DebugLog {
         } catch (Throwable t) {
             log("Device: couldn't be read (" + t + ")");
         }
+        hookCrashes();
         heartbeat = HEARTBEAT.scheduleWithFixedDelay(DebugLog::heartbeat, HEARTBEAT_SECONDS, HEARTBEAT_SECONDS, TimeUnit.SECONDS);
         // The video and the screen, watched while the log runs.
         app.morphed.extension.twitch.diag.VideoWatch.start();
@@ -249,6 +255,49 @@ public final class DebugLog {
 
     private static void stop() {
         stop(true);
+    }
+
+    /** From now on a crash is written to the log (when one is open) before the app goes. */
+    private static synchronized void hookCrashes() {
+        if (crashesHooked) return;
+        crashesHooked = true;
+        Thread.setDefaultUncaughtExceptionHandler(crashHandler(Thread.getDefaultUncaughtExceptionHandler()));
+    }
+
+    /** Writes the crash to the log, then hands it on as before (Android's own: the crash dialog, the app ending). */
+    static Thread.UncaughtExceptionHandler crashHandler(Thread.UncaughtExceptionHandler previous) {
+        return (thread, error) -> {
+            try {
+                logCrash(thread, error);
+            } catch (Throwable ignored) {
+                // the crash itself goes on as it would have
+            }
+            if (previous != null) previous.uncaughtException(thread, error);
+        };
+    }
+
+    private static void logCrash(Thread thread, Throwable error) throws InterruptedException {
+        Writer target = writer;
+        if (target == null) return;
+        log(crashLine(thread, error));
+        // Written to the file now: the process ends right after. Bounded, for a crash on the log's own thread.
+        CountDownLatch written = new CountDownLatch(1);
+        IO.execute(() -> {
+            try {
+                if (writer == target) target.flush();
+            } catch (IOException ignored) {
+                // the app is ending: nowhere left to say so
+            }
+            written.countDown();
+        });
+        written.await(1, TimeUnit.SECONDS);
+    }
+
+    /** The crash as one log entry: where, and the whole stack with its causes. */
+    static String crashLine(Thread thread, Throwable error) {
+        StringWriter stack = new StringWriter();
+        error.printStackTrace(new PrintWriter(stack));
+        return "The app crashed on thread " + thread.getName() + ": " + stack.toString().trim();
     }
 
     /** @param tellFailure whether a failed close is shown; not when the file already failed. */
