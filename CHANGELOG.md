@@ -1,3 +1,14 @@
+## [4.5.0-dev.4](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.5.0-dev.3...v4.5.0-dev.4) (2026-12-03)
+
+### Bug Fixes
+
+* The lock hides the full-screen channel band at once, even below the shrunk video ([efafd28](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/efafd28f3050ab02ef9b9fe55434b95ebf6eb7b0))
+
+### Improvements
+
+* Debug mode logs what the player is served on every playlist ([7486908](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/74869081bf5f8d5cecbfd11445bd0b271743643c))
+* Song copies decode in the app, in about a second instead of 10-15 ([5490d61](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/5490d61c2beb467923d9c9e709cd1ba6a3168159))
+
 ## [4.5.0-dev.3](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.5.0-dev.2...v4.5.0-dev.3) (2026-12-03)
 
 ### Bug Fixes

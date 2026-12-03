@@ -29,7 +29,7 @@ lock and a few player options.
   which the app says when it next starts.
 
 <!-- PATCHES_START EXPANDED -->
-> **[v4.5.0-dev.3](https://github.com/Overhypedcat/overhypedcat-twitch-patches/releases/tag/v4.5.0-dev.3)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;8 patches total
+> **[v4.5.0-dev.4](https://github.com/Overhypedcat/overhypedcat-twitch-patches/releases/tag/v4.5.0-dev.4)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;8 patches total
 <details open>
 <summary>Twitch&nbsp;&nbsp;•&nbsp;&nbsp;8 patches</summary>
 <br>
