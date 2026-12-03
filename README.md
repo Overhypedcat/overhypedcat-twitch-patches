@@ -68,7 +68,8 @@ video player is Amazon IVS, whose classes the extension compiles against through
   Playlists without ads are handed on as Twitch sent them. Ad and tracking servers are refused in the app's DNS
   lookup, and the app's own ad eligibility check is made to answer as for a Turbo viewer.
 - **Song removal.** The audio renderer is hooked. Shazam identifies the song, a clean copy is downloaded from
-  YouTube and decoded, aligned with the stream by cross-correlation of reduced spectra, and subtracted live by an
+  YouTube and decoded (Opus in the app with Concentus, a Java port of libopus, in up to four parts at once; AAC
+  with Android's decoder), aligned with the stream by cross-correlation of reduced spectra, and subtracted live by an
   adaptive per-frequency filter (2048-point FFT frames). The sound is delayed a fraction of a second for the
   filter, and the picture is kept in step.
 - **Quality unlock.** A user-space WireGuard client (Curve25519, ChaCha20-Poly1305, BLAKE2s) with its own TCP/IP

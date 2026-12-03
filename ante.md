@@ -13,7 +13,7 @@
 > - `## Screens` designs pages as trees of elements, indented two spaces per level. Rows, columns and grids lay out their children and adapt to the width; `size` is fill, fit or a share of the row or column.
 > - In a screen, `-> P5` goes to page P5, or opens it if it is a dialog, sheet or pop-up; `=> P7` sends to part P7; `-> close` closes the dialog it is on.
 
-Status: v4.4.0 released (2026-11-28), v4.5.0 on the dev pre-release channel; written from the code on 2026-12-03. Supported Twitch version: 31.8.0. Testing is on a real phone through the dev pre-release channel: Twitch's login sends a Google Play Integrity token to its login server (PassportPlayIntegrityAttestationRequest), which emulators fail.
+Status: v4.4.0 released (2026-11-28), v4.5.0 on the dev pre-release channel; written from the code on 2026-12-04. Supported Twitch version: 31.8.0. Testing is on a real phone through the dev pre-release channel: Twitch's login sends a Google Play Integrity token to its login server (PassportPlayIntegrityAttestationRequest), which emulators fail.
 
 ## Overview
 Patches for the Twitch Android app, applied with Morphe. They block the ads Twitch stitches into live streams and its banner and feed ads, take recorded songs out of a stream's sound, unlock the higher qualities Twitch offers only in some countries through the viewer's own WireGuard server, start every stream at its highest quality, and add a screen lock in full screen. Each feature is switched in the video player's Options, says what it is doing or what went wrong, and Debug mode writes a log for problem reports.
@@ -203,7 +203,7 @@ Patches for the Twitch Android app, applied with Morphe. They block the ads Twit
 ### P24: Song removal
 - kind: module (a piece of code with one job inside a frontend or backend: a component, library or service class)
 - in: P3 [Extension]
-- does: Names the playing song with Shazam (a 5 s clip every 20 s, one request of its budget kept spare), gets its clean copy (Opus copies decoded in up to four parts at once), aligns it by cross-correlation of reduced spectra and subtracts it live with an adaptive per-frequency filter (2048-point FFT frames); delays the sound a fraction of a second and keeps the picture in step
+- does: Names the playing song with Shazam (a 5 s clip every 20 s, one request of its budget kept spare), gets its clean copy (Opus decoded in the app with Concentus, in up to four parts at once), aligns it by cross-correlation of reduced spectra and subtracts it live with an adaptive per-frequency filter (2048-point FFT frames); delays the sound a fraction of a second and keeps the picture in step
 - trigger: The IVS AudioTrackRenderer's render and flush, with Song removal on for the channel
 - result: The stream's sound without the song; a status for the song pill
 - tech.language: Java (musicfilter/); 48 kHz streams only
