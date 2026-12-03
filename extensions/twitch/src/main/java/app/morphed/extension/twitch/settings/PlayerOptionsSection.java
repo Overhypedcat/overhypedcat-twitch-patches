@@ -387,6 +387,12 @@ public final class PlayerOptionsSection {
             boolean running = !StatusWords.WAITING.equals(s.step);
             boolean retryable = on && Included.songRemoval() && (s.filtering || s.problem != null || running);
             retryLine.setVisibility(retryable ? View.VISIBLE : View.GONE);
+            // Loading a copy: kept in place but not pressable (the press would wait out the load, then throw
+            // away the copy that may just have lined up)
+            boolean loading = StatusWords.FINDING.equals(s.step) || StatusWords.DOWNLOADING.equals(s.step)
+                    || StatusWords.DECODING.equals(s.step) || StatusWords.LINING_UP.equals(s.step);
+            retry.setEnabled(!loading);
+            retry.setAlpha(loading ? 0.4f : 1f);
             // (removing a song: the button forgets it and starts over; after a problem: it tries again)
             retry.setText(s.problem == null && s.filtering ? "Restart" : "Retry");
             if (!ticking[0]) relayout(section);

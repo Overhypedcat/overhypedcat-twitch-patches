@@ -422,6 +422,7 @@ public final class Tracker {
         if (unusable.containsKey(song.key)) {
             tell(unusable.get(song.key), 0);
             askAt = clock.seconds() + UNUSABLE_S;
+            routine = true; // (asked again on the beat, as for no song: the spare stays)
             between(StatusWords.LISTENING, 0);
             return;
         }
@@ -482,6 +483,7 @@ public final class Tracker {
         }
         tell(unusable.get(song.key), 0);
         askAt = clock.seconds() + UNUSABLE_S;
+        routine = true; // (asked again on the beat, as for no song: the spare stays)
         between(StatusWords.LISTENING, 0);
     }
 

@@ -507,6 +507,29 @@ public class TrackerTest {
     }
 
     @Test
+    public void aSongThatCantBeUsedKeepsTheSpareRequest() {
+        FakeClock clock = new FakeClock();
+        double start = clock.now;
+        List<Double> askedAt = new ArrayList<>();
+        Tracker tracker = new Tracker(noise(12, 13), new FakeLibrary(song(20)) {
+            @Override
+            public Iterator<String> candidates(Song song) {
+                return Collections.emptyIterator(); // not on YouTube
+            }
+        }, sound -> {
+            askedAt.add(clock.now - start);
+            return new Song("k", "T", "A");
+        }, clock, new Budget(clock), new Events());
+        for (int tenth = 0; tenth <= 900; tenth++) {
+            clock.now = start + tenth / 10.0;
+            tracker.look();
+        }
+        assertTrue(askedAt.toString(), askedAt.size() >= 4);
+        assertEquals("a song's end or Retry could ask right away", 0, tracker.budget.waitSeconds(), 1e-9);
+        assertTrue("and listening goes on every 20 s", askedAt.get(askedAt.size() - 1) >= 60);
+    }
+
+    @Test
     public void aSongThatCantBeUsedIsNotToldOverAndOver() {
         SongCopy copy = song(20);
         FakeClock clock = new FakeClock();
