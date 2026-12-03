@@ -1,3 +1,9 @@
+## [4.5.0-dev.7](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.5.0-dev.6...v4.5.0-dev.7) (2026-12-03)
+
+### Bug Fixes
+
+* The lock hides the full-screen panel's buttons at once too ([4e37f4a](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/4e37f4adc19c908a4a1b62403975a5152892f924))
+
 ## [4.5.0-dev.6](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.5.0-dev.5...v4.5.0-dev.6) (2026-12-03)
 
 ### Bug Fixes
