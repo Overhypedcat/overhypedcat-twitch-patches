@@ -195,7 +195,14 @@ public final class AndroidDecoder implements SongLibrary.Decoder {
                     throw error;
                 }
             }
-            for (Part part : parts) part.start();
+            for (int i = 0; i < parts.size(); i++) {
+                try {
+                    parts.get(i).start();
+                } catch (Throwable error) { // (a decoder too many is refused here as often as when made)
+                    if (parts.size() > 1) throw new SplitFailed("part " + (i + 1) + " couldn't start: " + Reasons.of(error));
+                    throw error;
+                }
+            }
             long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(DECODE_LIMIT_S);
             for (int i = 0; i < parts.size(); i++) {
                 Part part = parts.get(i);
@@ -204,7 +211,10 @@ public final class AndroidDecoder implements SongLibrary.Decoder {
                     throw new SongProblem("decoding the download took over " + DECODE_LIMIT_S / 60 + " minutes");
                 }
                 Throwable failure = part.collected.failure;
-                if (failure != null && i > 0) {
+                // Any part's failure while split (the first's too: they all run at once) is tried again in one
+                // part: a fault in the file shows there again. Not a song too long: that would only fail again.
+                boolean tooLong = failure instanceof SongProblem && TOO_LONG.equals(failure.getMessage());
+                if (failure != null && parts.size() > 1 && !tooLong) {
                     throw new SplitFailed("part " + (i + 1) + " failed: " + Reasons.of(failure));
                 }
                 if (failure instanceof SongProblem) throw (SongProblem) failure;
