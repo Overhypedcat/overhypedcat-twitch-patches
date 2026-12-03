@@ -812,16 +812,18 @@ public final class PlayerOverlay {
     }
 
     /**
-     * Whether a part that comes with the controls is hidden on locking: the full-screen band, one over the video,
-     * or one inside the band. The band's contents aren't always its children (the app's layout can mount them
-     * beside it), and below the shrunk video they don't overlap it: they'd stay up until the video grew back.
-     * Places are left, top, right, bottom on screen; an empty band (right <= left) is none.
+     * Whether a named view is hidden on locking: the full-screen band, a part that comes with the controls over
+     * the video, or anything inside the band (its name, title, buttons). The band's contents aren't always its
+     * children (the app's layout can mount them beside it), and below the shrunk video they don't overlap it:
+     * they'd stay up until the video grew back. Places are left, top, right, bottom on screen; an empty band
+     * (right <= left) is none.
      */
     static boolean hidesPart(String id, int[] part, int[] video, int[] band) {
-        if (!isControlsPart(id)) return false;
+        if (id == null) return false;
         if (isFullScreenBand(id)) return true;
         if (part == null) return false;
-        boolean overVideo = part[0] < video[2] && video[0] < part[2] && part[1] < video[3] && video[1] < part[3];
+        boolean overVideo = isControlsPart(id)
+                && part[0] < video[2] && video[0] < part[2] && part[1] < video[3] && video[1] < part[3];
         boolean inBand = band[2] > band[0] && band[3] > band[1] && part[0] >= band[0] && part[1] >= band[1]
                 && part[2] <= band[2] && part[3] <= band[3];
         return overVideo || inBand;
@@ -869,7 +871,7 @@ public final class PlayerOverlay {
     private void hideParts(View view, android.graphics.Rect video) {
         if (view == layer || view.getVisibility() != View.VISIBLE) return;
         String id = idOf(view);
-        if (isControlsPart(id)) {
+        if (id != null) {
             // Over the video or in the full-screen band only: a channel panel beside the video (a tablet's page,
             // split screen) is the page's own.
             boolean seen = view.getGlobalVisibleRect(partAt);
@@ -877,8 +879,9 @@ public final class PlayerOverlay {
                     new int[]{video.left, video.top, video.right, video.bottom},
                     new int[]{bandAt.left, bandAt.top, bandAt.right, bandAt.bottom})) {
                 hide(view);
+                return;
             }
-            return;
+            if (isControlsPart(id)) return; // (a panel beside the video: the page's own, all of it)
         }
         if (view instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) view;

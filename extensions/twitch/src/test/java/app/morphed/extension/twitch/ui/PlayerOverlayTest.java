@@ -184,7 +184,10 @@ public class PlayerOverlayTest {
         assertTrue(PlayerOverlay.hidesPart("player-controls-scrim", new int[]{0, 0, 2340, 595}, video, none));
         assertFalse("a channel panel beside the video, without a band, is the page's own",
                 PlayerOverlay.hidesPart("channel-metadata", new int[]{1600, 0, 2340, 584}, new int[]{0, 0, 1600, 584}, none));
-        assertFalse("only the controls' parts", PlayerOverlay.hidesPart("stream-title", new int[]{175, 680, 2325, 737}, video, band));
+        assertTrue("whatever is in the band goes with it", PlayerOverlay.hidesPart("subscribe-button", new int[]{1300, 962, 2324, 1052}, video, band));
+        assertFalse("over the video, only the controls' parts", PlayerOverlay.hidesPart("video-player", new int[]{0, 0, 2340, 584}, video, band));
+        assertFalse("bigger than the band: the screen around it", PlayerOverlay.hidesPart("theatre-screen", new int[]{0, 0, 2340, 1080}, video, band));
+        assertFalse("unnamed", PlayerOverlay.hidesPart(null, new int[]{0, 600, 100, 700}, video, band));
         assertTrue(PlayerOverlay.hidesPart("theatre-fullbleed-metadata-band", null, video, none));
         assertFalse("out of sight: nothing to hide", PlayerOverlay.hidesPart("channel-metadata", null, video, band));
     }
