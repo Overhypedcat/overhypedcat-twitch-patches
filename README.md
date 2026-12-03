@@ -24,7 +24,8 @@ lock and a few player options.
   the VPN servers and Debug mode.
 - **Debug mode.** Shows what the patches do in a movable, foldable window and writes everything, including the
   video player's connections, the video's state and the phone's load, to
-  `Downloads/TwitchMorphed-log-<date>.txt` for problem reports. Access tokens are removed from the log.
+  `Downloads/TwitchMorphed-log-<date>.txt` for problem reports. Access tokens are removed from the log. It stays on
+  while the app runs, in the background too, and is off again once the app has been closed.
 
 <!-- PATCHES_START EXPANDED -->
 > **[v4.4.0](https://github.com/Overhypedcat/overhypedcat-twitch-patches/releases/tag/v4.4.0)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;8 patches total

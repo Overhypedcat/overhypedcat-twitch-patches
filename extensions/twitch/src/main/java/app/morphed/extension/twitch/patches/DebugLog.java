@@ -98,12 +98,22 @@ public final class DebugLog {
         LISTENERS.remove(listener);
     }
 
-    /** Resumes logging after an app restart if the setting was left on. */
-    public static synchronized void resumeIfEnabled() {
+    /**
+     * At the app's start: Debug mode ends with the app (swiped away, killed, the phone restarted), so a switch left
+     * on is turned off rather than logging again on its own. Leaving the app for a while doesn't end it.
+     */
+    public static synchronized void offAtStart() {
         if (checkedOnStart) return;
         checkedOnStart = true;
         Context context = AdBreakIndicator.currentApplication();
-        if (context != null && preferences(context).getBoolean(KEY_ENABLED, false)) start(context);
+        if (context != null) endLeftOver(preferences(context));
+    }
+
+    /** Turns a switch left on by the app's last run off; whether there was one. */
+    static boolean endLeftOver(SharedPreferences preferences) {
+        if (!preferences.getBoolean(KEY_ENABLED, false)) return false;
+        preferences.edit().putBoolean(KEY_ENABLED, false).apply();
+        return true;
     }
 
     public static boolean isEnabled(Context context) {
