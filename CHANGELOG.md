@@ -9,6 +9,17 @@
 
 * Song copies decode in up to four parts at once, at normal priority ([33096c8](https://github.com/[secure]/overhypedcat-twitch-patches/commit/33096c84dac62f9a0e53182040d5b54e3d7853d6))
 
+## [4.4.1-dev.1](https://github.com/[secure]/overhypedcat-twitch-patches/compare/v4.4.0...v4.4.1-dev.1) (2026-12-03)
+
+### Bug Fixes
+
+* Debug mode ends when the app is closed instead of logging again at every start ([6e9abab](https://github.com/[secure]/overhypedcat-twitch-patches/commit/6e9abab8a88e3e33b87956af28f2da4217bdc433))
+* Song removal's Retry button shows while resting, and asks Shazam at once ([0f53783](https://github.com/[secure]/overhypedcat-twitch-patches/commit/0f53783f5b7df13d150595415c44918227dd8990))
+
+### Improvements
+
+* Song copies decode in up to four parts at once, at normal priority ([33096c8](https://github.com/[secure]/overhypedcat-twitch-patches/commit/33096c84dac62f9a0e53182040d5b54e3d7853d6))
+
 ## [4.4.0](https://github.com/[secure]/overhypedcat-twitch-patches/compare/v4.3.4...v4.4.0) (2026-11-28)
 
 ### New Features
