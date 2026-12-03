@@ -1,3 +1,9 @@
+## [4.5.0-dev.6](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.5.0-dev.5...v4.5.0-dev.6) (2026-12-03)
+
+### Bug Fixes
+
+* The lock hides the full-screen channel panel at once, its contents too ([d8d88e5](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/d8d88e5f4a26c11c8ad485b7a6ee78c2ad8515ae))
+
 ## [4.5.0-dev.5](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.5.0-dev.4...v4.5.0-dev.5) (2026-12-03)
 
 ### Bug Fixes

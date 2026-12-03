@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-03T21:17:18",
-  "description": "## [4.5.0-dev.5](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.5.0-dev.4...v4.5.0-dev.5) (2026-12-03)\n\n### Bug Fixes\n\n* A song decode that is stopped ends at once, without trying Android's decoder ([218e90c](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/218e90c0bc2f1acd58ed40823ef379b721f43076))",
-  "download_url": "https://github.com/Overhypedcat/overhypedcat-twitch-patches/releases/download/v4.5.0-dev.5/patches-4.5.0-dev.5.mpp",
+  "created_at": "2026-12-03T21:42:26",
+  "description": "## [4.5.0-dev.6](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.5.0-dev.5...v4.5.0-dev.6) (2026-12-03)\n\n### Bug Fixes\n\n* The lock hides the full-screen channel panel at once, its contents too ([d8d88e5](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/d8d88e5f4a26c11c8ad485b7a6ee78c2ad8515ae))",
+  "download_url": "https://github.com/Overhypedcat/overhypedcat-twitch-patches/releases/download/v4.5.0-dev.6/patches-4.5.0-dev.6.mpp",
   "signature_download_url": "",
-  "version": "4.5.0-dev.5"
+  "version": "4.5.0-dev.6"
 }
