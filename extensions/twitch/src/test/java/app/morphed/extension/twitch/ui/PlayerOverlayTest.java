@@ -166,4 +166,11 @@ public class PlayerOverlayTest {
         assertFalse("the chat beside it", PlayerOverlay.isControlsPart("theatre-chat"));
         assertFalse(PlayerOverlay.isControlsPart(null));
     }
+
+    @Test
+    public void theFullScreenBandIsHiddenEvenBelowTheShrunkVideo() {
+        assertTrue(PlayerOverlay.isFullScreenBand("theatre-fullbleed-metadata-band"));
+        assertFalse("a channel panel beside the video stays (a tablet's page)", PlayerOverlay.isFullScreenBand("channel-metadata"));
+        assertFalse(PlayerOverlay.isFullScreenBand(null));
+    }
 }

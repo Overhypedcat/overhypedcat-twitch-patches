@@ -805,6 +805,11 @@ public final class PlayerOverlay {
                 || id.startsWith("channel-metadata"));
     }
 
+    /** The full-screen player's channel band (only there in full screen): hidden on locking wherever it is. */
+    static boolean isFullScreenBand(String id) {
+        return "theatre-fullbleed-metadata-band".equals(id);
+    }
+
     /** While locked, the parts are looked for again at most this often (a walk of the window). */
     private static final long PARTS_GAP_MS = 250;
     private long partsHiddenAt;
@@ -819,9 +824,15 @@ public final class PlayerOverlay {
 
     private void hideParts(View view, android.graphics.Rect video) {
         if (view == layer || view.getVisibility() != View.VISIBLE) return;
-        if (isControlsPart(idOf(view))) {
-            // Only over the video: a channel panel beside it (a tablet's page, split screen) is the page's own.
-            if (view.getGlobalVisibleRect(partAt) && android.graphics.Rect.intersects(partAt, video)) hide(view);
+        String id = idOf(view);
+        if (isControlsPart(id)) {
+            // Only over the video: a channel panel beside it (a tablet's page, split screen) is the page's own. The
+            // full-screen player's band is its own wherever it is: with the controls up the video is shrunk above
+            // it, and it would stay up until the video grew back over it.
+            if (isFullScreenBand(id)
+                    || view.getGlobalVisibleRect(partAt) && android.graphics.Rect.intersects(partAt, video)) {
+                hide(view);
+            }
             return;
         }
         if (view instanceof ViewGroup) {
