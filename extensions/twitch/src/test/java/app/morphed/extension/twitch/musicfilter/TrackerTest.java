@@ -20,7 +20,7 @@ public class TrackerTest {
     private static final int RATE = Canceller.RATE;
     private static final List<String> STEPS = Arrays.asList(StatusWords.LISTENING, StatusWords.CHECKING,
             StatusWords.ASKING, StatusWords.FINDING, StatusWords.DOWNLOADING, StatusWords.DECODING,
-            StatusWords.LINING_UP, StatusWords.REMOVING, StatusWords.LOST_SYNC, StatusWords.RESTING,
+            StatusWords.LINING_UP, StatusWords.REMOVING, StatusWords.LOST_SYNC,
             StatusWords.RETRYING, StatusWords.RESTARTING);
 
     static final class FakeClock implements Clock {
@@ -218,7 +218,7 @@ public class TrackerTest {
     }
 
     @Test
-    public void withNoMusicShazamIsAskedEveryEightSecondsTwiceThenRestsAMinute() {
+    public void withNoMusicShazamIsAskedEveryTwentySecondsWithoutRestingAndKeepsOneSpare() {
         Heard heard = noise(12, 2);
         FakeClock clock = new FakeClock();
         Events events = new Events();
@@ -232,14 +232,10 @@ public class TrackerTest {
             clock.now = start + tenth / 10.0;
             tracker.look();
         }
-        assertEquals(4, askedAt.size());
-        assertEquals(0, askedAt.get(0), 1e-6);
-        assertEquals(8, askedAt.get(1), 0.11);
-        assertEquals(68, askedAt.get(2), 0.11);
-        assertEquals(76, askedAt.get(3), 0.11);
-        int rest = events.steps.indexOf(StatusWords.RESTING);
-        assertTrue(events.steps.toString(), rest >= 0);
-        assertEquals("the rest counts down", Tracker.NOTHING_REST_S, events.stepCounts.get(rest), 1e-9);
+        assertEquals(askedAt.toString(), 5, askedAt.size());
+        for (int i = 0; i < askedAt.size(); i++) assertEquals(20.0 * i, askedAt.get(i), 0.11);
+        assertEquals("one request spare at any time", 0, tracker.budget.waitSeconds(), 1e-9);
+        assertEquals(StatusWords.LISTENING, events.lastStep());
         assertNull(tracker.playing);
     }
 
@@ -328,7 +324,7 @@ public class TrackerTest {
     }
 
     @Test
-    public void shazamUnreachableIsToldAndTriedAgainOnTheEightSecondBeat() {
+    public void shazamUnreachableIsToldAndTriedAgainOnTheListeningBeat() {
         Heard heard = noise(12, 3);
         FakeClock clock = new FakeClock();
         Events events = new Events();
@@ -492,7 +488,7 @@ public class TrackerTest {
     }
 
     @Test
-    public void theRestIsTimedFromTheAskEvenWhenShazamIsSlow() {
+    public void theNextClipIsTimedFromTheAskEvenWhenShazamIsSlow() {
         Heard heard = noise(12, 6);
         FakeClock clock = new FakeClock();
         double start = clock.now;
@@ -506,10 +502,8 @@ public class TrackerTest {
             if (start + tenth / 10.0 > clock.now) clock.now = start + tenth / 10.0;
             tracker.look();
         }
-        assertEquals(askedAt.toString(), 4, askedAt.size());
-        assertEquals(8, askedAt.get(1), 0.11);
-        assertEquals(68, askedAt.get(2), 0.11);
-        assertEquals(76, askedAt.get(3), 0.11);
+        assertEquals(askedAt.toString(), 5, askedAt.size());
+        for (int i = 0; i < askedAt.size(); i++) assertEquals(20.0 * i, askedAt.get(i), 0.11);
     }
 
     @Test
@@ -593,7 +587,7 @@ public class TrackerTest {
     }
 
     @Test
-    public void aRetryWhileRestingAsksShazamAtOnce() {
+    public void aRetryWhileListeningAsksShazamAtOnceWithTheSpareRequest() {
         Heard heard = noise(12, 11);
         FakeClock clock = new FakeClock();
         Events events = new Events();
@@ -603,17 +597,15 @@ public class TrackerTest {
             return null;
         }, clock, new Budget(clock), events);
         tracker.look();
-        clock.now += Tracker.LISTEN_GAP_S + Tracker.ASK_S;
-        tracker.look();
-        assertEquals(StatusWords.RESTING, events.lastStep());
-        clock.now += 20; // the budget has room again; the rest has about 30 s left
+        assertEquals(StatusWords.LISTENING, events.lastStep());
+        clock.now += 2; // the next clip is 18 s away
         tracker.retrySoon();
         tracker.look();
-        assertEquals("the retry asks without waiting out the rest", 3, asked[0]);
+        assertEquals("the retry asks without waiting for the next clip", 2, asked[0]);
     }
 
     @Test
-    public void aRestOverWhileShazamIsStillBusySaysListening() {
+    public void aClipDueWhileShazamIsBusyWaitsAndSaysListening() {
         Heard heard = noise(12, 10);
         FakeClock clock = new FakeClock();
         Events events = new Events();
@@ -623,15 +615,11 @@ public class TrackerTest {
             return null;
         }, clock, new Budget(clock), events);
         tracker.look();
+        for (int i = 0; i < 6; i++) tracker.budget.take(); // used up elsewhere: Shazam can't be asked when the clip is due
         clock.now += Tracker.LISTEN_GAP_S + Tracker.ASK_S;
         tracker.look();
-        assertEquals(StatusWords.RESTING, events.lastStep());
-        clock.now += Tracker.NOTHING_REST_S - 1;
-        for (int i = 0; i < 6; i++) tracker.budget.take(); // used up elsewhere: Shazam can't be asked when the rest ends
-        clock.now += 1;
-        tracker.look();
-        assertEquals("no ask while the budget is out", 2, asked[0]);
-        assertEquals("the rest is over", StatusWords.LISTENING, events.lastStep());
+        assertEquals("no ask while the budget is out", 1, asked[0]);
+        assertEquals(StatusWords.LISTENING, events.lastStep());
     }
 
     @Test
@@ -732,10 +720,10 @@ public class TrackerTest {
         assertEquals("YouTube's copy of A - T doesn't line up", StatusWords.detail(problem));
         assertEquals("plain text is both", "boom", StatusWords.words("boom"));
         assertEquals("boom", StatusWords.detail("boom"));
-        assertEquals("Resting 52 s", StatusWords.counting("Resting", 52_000, 0));
-        assertEquals("Resting 52 s", StatusWords.counting("Resting", 52_000, 100));
-        assertEquals("Resting 51 s", StatusWords.counting("Resting", 52_000, 1000));
-        assertEquals("over: just the words", "Resting", StatusWords.counting("Resting", 52_000, 52_000));
+        assertEquals("Retrying 52 s", StatusWords.counting("Retrying", 52_000, 0));
+        assertEquals("Retrying 52 s", StatusWords.counting("Retrying", 52_000, 100));
+        assertEquals("Retrying 51 s", StatusWords.counting("Retrying", 52_000, 1000));
+        assertEquals("over: just the words", "Retrying", StatusWords.counting("Retrying", 52_000, 52_000));
         assertEquals("no countdown", "Listening", StatusWords.counting("Listening", 0, 5000));
         assertEquals(905, StatusWords.nextTick(52_000, 100));
         assertEquals(1005, StatusWords.nextTick(52_000, 1000));

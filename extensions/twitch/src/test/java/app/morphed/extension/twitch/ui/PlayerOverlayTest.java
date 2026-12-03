@@ -38,7 +38,7 @@ public class PlayerOverlayTest {
         assertEquals("Listening", SongPillText.of(null, 0, null, 0, 0).text);
         for (String step : new String[]{StatusWords.LISTENING, StatusWords.CHECKING, StatusWords.ASKING,
                 StatusWords.FINDING, StatusWords.DOWNLOADING, StatusWords.DECODING, StatusWords.LINING_UP,
-                StatusWords.LOST_SYNC, StatusWords.RESTING, StatusWords.RETRYING, StatusWords.RESTARTING,
+                StatusWords.LOST_SYNC, StatusWords.RETRYING, StatusWords.RESTARTING,
                 StatusWords.WAITING}) {
             assertTrue("short enough for the row of pills: " + step, SongPillText.of(step, 0, null, 0, 0).text.length() <= 20);
         }
@@ -46,11 +46,11 @@ public class PlayerOverlayTest {
 
     @Test
     public void thePillCountsDown() {
-        SongPillText resting = SongPillText.of(StatusWords.RESTING, 52_000, null, 0, 0);
-        assertEquals("Resting 52 s", resting.text);
+        SongPillText resting = SongPillText.of(StatusWords.RETRYING, 52_000, null, 0, 0);
+        assertEquals("Retrying 52 s", resting.text);
         assertEquals(1005, resting.nextTick);
-        assertEquals("Resting 1 s", SongPillText.of(StatusWords.RESTING, 52_000, null, 0, 51_500).text);
-        assertEquals("Resting", SongPillText.of(StatusWords.RESTING, 52_000, null, 0, 52_000).text);
+        assertEquals("Retrying 1 s", SongPillText.of(StatusWords.RETRYING, 52_000, null, 0, 51_500).text);
+        assertEquals("Retrying", SongPillText.of(StatusWords.RETRYING, 52_000, null, 0, 52_000).text);
     }
 
     @Test

@@ -11,7 +11,7 @@ lock and a few player options.
   stream comes from an ad-free source, "Ad blocked" when an ad the app plays itself is stopped).
 - **Song removal.** Switched on per channel, it takes recorded songs out of the stream's sound while the
   streamer's voice and the game stay. A pill beside the viewer count shows what it is doing ("Listening",
-  "Removing song", "Resting 52 s") or what went wrong. Songs heard before are recognised again without a new
+  "Removing song", "Retrying 6 s") or what went wrong. Songs heard before are recognised again without a new
   download.
 - **Quality unlock.** Plays streams in the higher qualities (such as 1440p) that Twitch offers only in some
   countries, through your own WireGuard VPN server. Only the streams that gain a quality go through it.
