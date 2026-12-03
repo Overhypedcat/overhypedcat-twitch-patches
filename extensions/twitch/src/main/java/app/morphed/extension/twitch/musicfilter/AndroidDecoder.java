@@ -21,7 +21,8 @@ import java.util.concurrent.TimeUnit;
 import app.morphed.extension.twitch.patches.DebugLog;
 
 /**
- * Reads a downloaded song (Opus or AAC) into 16-bit stereo at 48 kHz with Android's own decoders.
+ * Reads a downloaded song (Opus or AAC) into 16-bit stereo at 48 kHz. Opus is decoded in the app itself
+ * ({@link InAppOpus}); AAC, and an Opus file that can't be decoded that way, with Android's own decoders.
  * <p>
  * Android's decoder runs in another process and gets the song 20 ms at a time: a song is about 12,000 round trips,
  * one after another, which is what takes the time (measured: 10-15 s for 4 minutes, both sides idle two thirds of
@@ -35,7 +36,7 @@ public final class AndroidDecoder implements SongLibrary.Decoder {
     private static final long DECODE_LIMIT_S = 5 * 60;
     /** A song's copy is at most this long (at the file's own rate): longer won't fit in memory. */
     private static final int MAX_FRAMES = 11 * 60 * 48000;
-    private static final String TOO_LONG = "the download is too long for a song's copy";
+    static final String TOO_LONG = "the download is too long for a song's copy";
     /** Decoders at once: each is one more of Android's decoder threads. */
     static final int MAX_PARTS = 4;
     /** A part is at least this long: a shorter one gains less than its decoder costs to start. */
@@ -58,6 +59,22 @@ public final class AndroidDecoder implements SongLibrary.Decoder {
     public SongCopy decode(String videoId, File file) throws SongProblem {
         long began = System.nanoTime();
         Source source = Source.of(file);
+        if (source.opus) {
+            try {
+                SongCopy copy = decodeInApp(videoId, file, source);
+                DebugLog.log("Song removal: decoded " + videoId + " in the app, "
+                        + TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - began) + " ms");
+                return copy;
+            } catch (InAppOpus.Unsupported unsupported) {
+                DebugLog.log("Song removal: decoding " + videoId + " with Android's decoder, the app's can't: "
+                        + unsupported.getMessage());
+            } catch (SongProblem problem) {
+                if (TOO_LONG.equals(problem.getMessage())) throw problem; // (it would only fail again)
+                DebugLog.log("Song removal: decoding " + videoId + " with Android's decoder, the app's failed: "
+                        + problem.getMessage());
+            }
+            began = System.nanoTime();
+        }
         Collector[] parts = null;
         long[] starts = source.opus ? partStarts(source.durationUs) : new long[]{0};
         if (starts.length > 1) {
@@ -80,6 +97,44 @@ public final class AndroidDecoder implements SongLibrary.Decoder {
         DebugLog.log("Song removal: decoded " + videoId + " in " + parts.length + (parts.length == 1 ? " part, " : " parts, ")
                 + TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - began) + " ms");
         return copy;
+    }
+
+    /** The Opus song's packets, read in the app (quick: no decoding), then decoded in the app. */
+    private static SongCopy decodeInApp(String videoId, File file, Source source) throws SongProblem, InAppOpus.Unsupported {
+        InAppOpus.Head head = InAppOpus.Head.parse(source.format.getByteBuffer("csd-0"));
+        List<byte[]> packets = new ArrayList<>();
+        long[] times = new long[4096];
+        MediaExtractor extractor = new MediaExtractor();
+        try {
+            extractor.setDataSource(file.getPath());
+            extractor.selectTrack(source.track);
+            ByteBuffer buffer = ByteBuffer.allocate(64 * 1024);
+            long total = 0;
+            while (true) {
+                if (Thread.currentThread().isInterrupted()) throw new SongProblem("decoding the download was stopped");
+                buffer.clear();
+                int size = extractor.readSampleData(buffer, 0);
+                if (size < 0) break;
+                total += size;
+                if (total > 64L * 1024 * 1024) throw new SongProblem(TOO_LONG); // (far past 11 minutes of Opus)
+                byte[] packet = new byte[size];
+                buffer.get(packet, 0, size);
+                if (packets.size() == times.length) times = java.util.Arrays.copyOf(times, times.length * 2);
+                times[packets.size()] = extractor.getSampleTime();
+                packets.add(packet);
+                extractor.advance();
+            }
+        } catch (SongProblem problem) {
+            throw problem;
+        } catch (Throwable error) {
+            throw new SongProblem("the download couldn't be read: " + Reasons.of(error), error);
+        } finally {
+            extractor.release();
+        }
+        if (packets.isEmpty()) throw new SongProblem("the download has no sound in it");
+        short[][] lr = InAppOpus.decode(packets.toArray(new byte[0][]), java.util.Arrays.copyOf(times, packets.size()),
+                head, MAX_PARTS, MAX_FRAMES, DECODE_LIMIT_S);
+        return new SongCopy(videoId, lr[0], lr[1]); // (48 kHz: the filter's rate)
     }
 
     /** Where each part starts (µs; the first at 0), for a song this long; one part when it's short or unknown. */
