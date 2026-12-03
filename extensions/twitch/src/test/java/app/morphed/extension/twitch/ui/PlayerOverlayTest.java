@@ -173,4 +173,19 @@ public class PlayerOverlayTest {
         assertFalse("a channel panel beside the video stays (a tablet's page)", PlayerOverlay.isFullScreenBand("channel-metadata"));
         assertFalse(PlayerOverlay.isFullScreenBand(null));
     }
+
+    @Test
+    public void theBandsContentsBelowTheShrunkVideoAreHiddenWithIt() {
+        // As on a phone held horizontal with the controls up: the video above, the band and its contents below.
+        int[] video = {0, 0, 2340, 584}, band = {0, 584, 2340, 1080}, none = {0, 0, 0, 0};
+        assertTrue("touching the video's edge isn't over it, but it's in the band",
+                PlayerOverlay.hidesPart("channel-metadata", new int[]{0, 584, 2340, 1080}, video, band));
+        assertTrue(PlayerOverlay.hidesPart("channel-metadata-collapsible", new int[]{0, 584, 2340, 934}, video, band));
+        assertTrue(PlayerOverlay.hidesPart("player-controls-scrim", new int[]{0, 0, 2340, 595}, video, none));
+        assertFalse("a channel panel beside the video, without a band, is the page's own",
+                PlayerOverlay.hidesPart("channel-metadata", new int[]{1600, 0, 2340, 584}, new int[]{0, 0, 1600, 584}, none));
+        assertFalse("only the controls' parts", PlayerOverlay.hidesPart("stream-title", new int[]{175, 680, 2325, 737}, video, band));
+        assertTrue(PlayerOverlay.hidesPart("theatre-fullbleed-metadata-band", null, video, none));
+        assertFalse("out of sight: nothing to hide", PlayerOverlay.hidesPart("channel-metadata", null, video, band));
+    }
 }

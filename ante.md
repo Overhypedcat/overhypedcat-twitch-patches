@@ -203,7 +203,7 @@ Patches for the Twitch Android app, applied with Morphe. They block the ads Twit
 ### P24: Song removal
 - kind: module (a piece of code with one job inside a frontend or backend: a component, library or service class)
 - in: P3 [Extension]
-- does: Names the playing song with Shazam (a 5 s clip every 20 s, one request of its budget kept spare), gets its clean copy (Opus decoded in the app with Concentus, in up to four parts at once), aligns it by cross-correlation of reduced spectra and subtracts it live with an adaptive per-frequency filter (2048-point FFT frames); delays the sound a fraction of a second and keeps the picture in step
+- does: Names the playing song with Shazam (a 5 s clip every 20 s, one request of its budget kept spare), gets its clean copy (Opus decoded in the app with Concentus, in up to four parts at once; AAC, surround and any file it can't decode by Android's decoder), aligns it by cross-correlation of reduced spectra and subtracts it live with an adaptive per-frequency filter (2048-point FFT frames); delays the sound a fraction of a second and keeps the picture in step
 - trigger: The IVS AudioTrackRenderer's render and flush, with Song removal on for the channel
 - result: The stream's sound without the song; a status for the song pill
 - tech.language: Java (musicfilter/); 48 kHz streams only
