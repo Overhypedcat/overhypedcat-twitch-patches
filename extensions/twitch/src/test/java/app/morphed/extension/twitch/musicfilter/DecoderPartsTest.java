@@ -2,6 +2,8 @@ package app.morphed.extension.twitch.musicfilter;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -56,6 +58,17 @@ public class DecoderPartsTest {
         }
         assertEquals("the first packet (timed before 0) is kept", -6_500L, (long) kept.get(0));
         assertEquals((duration + 6_500L + 19_999L) / 20_000L, kept.size());
+    }
+
+    @Test
+    public void aPartGoesAheadOnlyWhenItsReadingStartsBeforeItsPreRollAndNotFarBefore() {
+        long preRoll = 60_000_000L - AndroidDecoder.PREROLL_US;
+        assertTrue("landed in the margin before", AndroidDecoder.landedWell(preRoll - 990_000L, preRoll));
+        assertTrue("exactly on it", AndroidDecoder.landedWell(preRoll, preRoll));
+        // Android's WebM reader lands on the first packet at or after the time asked: hence the margin
+        assertFalse("after it: the decoder wouldn't have settled", AndroidDecoder.landedWell(preRoll + 6_500L, preRoll));
+        assertFalse("nowhere", AndroidDecoder.landedWell(-1, preRoll));
+        assertFalse("the seek was ignored (the file's start)", AndroidDecoder.landedWell(0, preRoll));
     }
 
     @Test

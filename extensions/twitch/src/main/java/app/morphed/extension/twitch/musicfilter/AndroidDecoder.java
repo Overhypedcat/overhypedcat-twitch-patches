@@ -18,6 +18,8 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
+import app.morphed.extension.twitch.patches.DebugLog;
+
 /**
  * Reads a downloaded song (Opus or AAC) into 16-bit stereo at 48 kHz with Android's own decoders.
  * <p>
@@ -42,9 +44,19 @@ public final class AndroidDecoder implements SongLibrary.Decoder {
     static final long PREROLL_US = 80_000L;
     /** A part's input goes this far past its end, so that the packet at its end is decoded and seen. */
     private static final long PAST_END_US = 200_000L;
+    /**
+     * How far before a part's pre-roll it seeks, tried in turn: Android's WebM reader lands on the first packet at
+     * or after the time asked (an audio-only file has no video cue to land before), so it is asked for earlier.
+     */
+    static final long[] SEEK_MARGINS_US = {1_000_000L, 5_000_000L};
+    /** A seek that lands further back than this ignored the time asked: no gain from a part decoding all that. */
+    static final long SEEK_SLACK_US = 10_000_000L;
+    /** What a part's callbacks find once it is being let go: they do nothing more. */
+    private static final SongProblem RELEASED = new SongProblem("decoding was stopped");
 
     @Override
     public SongCopy decode(String videoId, File file) throws SongProblem {
+        long began = System.nanoTime();
         Source source = Source.of(file);
         Collector[] parts = null;
         long[] starts = source.opus ? partStarts(source.durationUs) : new long[]{0};
@@ -52,7 +64,9 @@ public final class AndroidDecoder implements SongLibrary.Decoder {
             try {
                 parts = decodeParts(file, source, starts);
             } catch (SplitFailed failed) {
-                parts = null; // one part after all: slower, but the parts' trouble isn't the song's
+                // one part after all: slower, but the parts' trouble isn't the song's
+                DebugLog.log("Song removal: decoding " + videoId + " in one part, " + failed.getMessage());
+                parts = null;
             }
         }
         if (parts == null) {
@@ -62,7 +76,10 @@ public final class AndroidDecoder implements SongLibrary.Decoder {
                 throw new SongProblem("the download couldn't be read: " + impossible.getMessage());
             }
         }
-        return join(videoId, parts);
+        SongCopy copy = join(videoId, parts);
+        DebugLog.log("Song removal: decoded " + videoId + " in " + parts.length + (parts.length == 1 ? " part, " : " parts, ")
+                + TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - began) + " ms");
+        return copy;
     }
 
     /** Where each part starts (µs; the first at 0), for a song this long; one part when it's short or unknown. */
@@ -71,6 +88,14 @@ public final class AndroidDecoder implements SongLibrary.Decoder {
         long[] starts = new long[count];
         for (int i = 1; i < count; i++) starts[i] = durationUs * i / count;
         return starts;
+    }
+
+    /**
+     * Where a part's reading starts, as its seek landed (µs; -1: nowhere): the part can go ahead when it's at or
+     * before its pre-roll, and not so far back that the seek was ignored.
+     */
+    static boolean landedWell(long landedUs, long preRollUs) {
+        return landedUs >= 0 && landedUs <= preRollUs && preRollUs - landedUs <= SEEK_SLACK_US;
     }
 
     /** What a part does with a decoded packet: skip it (before its start), keep it, or end there (its end). */
@@ -158,18 +183,30 @@ public final class AndroidDecoder implements SongLibrary.Decoder {
                 // (the first part keeps all from the file's start, a packet timed before 0 included)
                 long start = i == 0 ? Long.MIN_VALUE : starts[i];
                 long end = i + 1 < starts.length ? starts[i + 1] : Long.MAX_VALUE;
-                Part part = new Part(start, end, source);
-                parts.add(part);
-                part.open(file, source);
+                try {
+                    Part part = new Part(start, end, source);
+                    parts.add(part);
+                    part.open(file, source);
+                } catch (SplitFailed failed) {
+                    throw failed;
+                } catch (Throwable error) {
+                    // another decoder at once may be one too many (or its memory): one part may still do
+                    if (i > 0) throw new SplitFailed("part " + (i + 1) + " couldn't start: " + Reasons.of(error));
+                    throw error;
+                }
             }
             for (Part part : parts) part.start();
             long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(DECODE_LIMIT_S);
-            for (Part part : parts) {
+            for (int i = 0; i < parts.size(); i++) {
+                Part part = parts.get(i);
                 long left = until - System.nanoTime();
                 if (left <= 0 || !part.collected.done.await(left, TimeUnit.NANOSECONDS)) {
                     throw new SongProblem("decoding the download took over " + DECODE_LIMIT_S / 60 + " minutes");
                 }
                 Throwable failure = part.collected.failure;
+                if (failure != null && i > 0) {
+                    throw new SplitFailed("part " + (i + 1) + " failed: " + Reasons.of(failure));
+                }
                 if (failure instanceof SongProblem) throw (SongProblem) failure;
                 if (failure != null) throw failure;
             }
@@ -207,11 +244,16 @@ public final class AndroidDecoder implements SongLibrary.Decoder {
             extractor.setDataSource(file.getPath());
             extractor.selectTrack(source.track);
             if (startUs > 0) {
-                extractor.seekTo(startUs - PREROLL_US, MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
-                long first = extractor.getSampleTime();
                 // the decoder must have settled before the part's first kept packet
-                if (first < 0 || first > startUs - PREROLL_US) {
-                    throw new SplitFailed("the download can't be read from " + startUs / 1000 + " ms");
+                long preRoll = startUs - PREROLL_US;
+                long landed = -1;
+                for (long margin : SEEK_MARGINS_US) {
+                    extractor.seekTo(Math.max(0, preRoll - margin), MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
+                    landed = extractor.getSampleTime();
+                    if (landedWell(landed, preRoll)) break;
+                }
+                if (!landedWell(landed, preRoll)) {
+                    throw new SplitFailed("seeking to " + preRoll / 1000 + " ms landed at " + landed / 1000 + " ms");
                 }
             }
             codec = MediaCodec.createDecoderByType(source.format.getString(MediaFormat.KEY_MIME));
@@ -229,7 +271,26 @@ public final class AndroidDecoder implements SongLibrary.Decoder {
             codec.start();
         }
 
+        /**
+         * Lets the part go, in the order that's safe while its callbacks may still run: they stop doing anything,
+         * their thread ends, then the codec goes, and the extractor only once nothing can be reading it.
+         */
         void release() {
+            collected.finish(RELEASED); // (a part already done keeps how it ended)
+            boolean interrupted = Thread.interrupted(); // (the wait below must happen even when stopped)
+            boolean running = false;
+            if (thread != null) {
+                thread.quitSafely();
+                long until = System.currentTimeMillis() + 1000;
+                while (thread.isAlive() && System.currentTimeMillis() < until) {
+                    try {
+                        thread.join(Math.max(1, until - System.currentTimeMillis()));
+                    } catch (InterruptedException again) {
+                        interrupted = true;
+                    }
+                }
+                running = thread.isAlive();
+            }
             if (codec != null) {
                 try {
                     codec.stop();
@@ -242,20 +303,14 @@ public final class AndroidDecoder implements SongLibrary.Decoder {
                     // released with its failure
                 }
             }
-            boolean interrupted = Thread.interrupted(); // (the wait below must happen even when stopped)
-            if (thread != null) {
-                thread.quitSafely();
-                long until = System.currentTimeMillis() + 1000;
-                while (thread.isAlive() && System.currentTimeMillis() < until) {
-                    try {
-                        // a callback still reading must be done before the extractor goes
-                        thread.join(Math.max(1, until - System.currentTimeMillis()));
-                    } catch (InterruptedException again) {
-                        interrupted = true;
-                    }
+            if (extractor != null) {
+                if (running) {
+                    // released under a callback still reading it would crash the app: left to the garbage collector
+                    DebugLog.log("Song removal: a decoder thread didn't end in time, its file reader is left open");
+                } else {
+                    extractor.release();
                 }
             }
-            if (extractor != null) extractor.release();
             if (interrupted) Thread.currentThread().interrupt();
         }
     }
