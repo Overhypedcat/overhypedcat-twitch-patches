@@ -111,6 +111,9 @@ public final class DebugLog {
     public static synchronized void offAtStart(Context context) {
         if (checkedOnStart || context == null) return;
         checkedOnStart = true;
+        // Only the app's own process: another of its processes starting doesn't mean the app was closed
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                && !context.getPackageName().equals(android.app.Application.getProcessName())) return;
         if (endLeftOver(preferences(context))) tell(LEFT_OVER);
     }
 
