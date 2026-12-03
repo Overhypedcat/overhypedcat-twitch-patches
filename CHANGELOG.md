@@ -1,3 +1,14 @@
+## [4.5.0-dev.2](https://github.com/[secure]/overhypedcat-twitch-patches/compare/v4.5.0-dev.1...v4.5.0-dev.2) (2026-12-03)
+
+### Bug Fixes
+
+* Any part's failure while split, at start too, is decoded again in one part ([0c34b02](https://github.com/[secure]/overhypedcat-twitch-patches/commit/0c34b02b7932729fefdac8c1003880e51ecbdf4c))
+* Debug mode says it was turned off when the app was closed or stopped by Android ([0f5074b](https://github.com/[secure]/overhypedcat-twitch-patches/commit/0f5074bff0066db580833de50552fd4fab6353ac))
+* Only the app's main process ends a Debug mode left on ([457e240](https://github.com/[secure]/overhypedcat-twitch-patches/commit/457e240500d48b4f506548cf1cfe7ccc1781a99b))
+* Retry can't be pressed while a copy loads, and a song with no usable copy keeps the spare request ([7ed3880](https://github.com/[secure]/overhypedcat-twitch-patches/commit/7ed388031fe4ddae1fa965333cdd080c07919e78))
+* Song copies really decode in parts: seeks land before each part, failures fall back to one part and are logged ([fb1fb74](https://github.com/[secure]/overhypedcat-twitch-patches/commit/fb1fb74e431517a85ed71bb3a468ebfa71fe0a7e))
+* Song removal keeps its spare Shazam request after a Retry, and Retry stays put ([c889cd8](https://github.com/[secure]/overhypedcat-twitch-patches/commit/c889cd83eb8156d770ea63035b50b24ba96f6084))
+
 ## [4.5.0-dev.1](https://github.com/[secure]/overhypedcat-twitch-patches/compare/v4.4.1-dev.1...v4.5.0-dev.1) (2026-12-03)
 
 ### New Features
