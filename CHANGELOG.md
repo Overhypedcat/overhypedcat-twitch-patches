@@ -1,3 +1,9 @@
+## [4.5.0-dev.5](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.5.0-dev.4...v4.5.0-dev.5) (2026-12-03)
+
+### Bug Fixes
+
+* A song decode that is stopped ends at once, without trying Android's decoder ([218e90c](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/218e90c0bc2f1acd58ed40823ef379b721f43076))
+
 ## [4.5.0-dev.4](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.5.0-dev.3...v4.5.0-dev.4) (2026-12-03)
 
 ### Bug Fixes
