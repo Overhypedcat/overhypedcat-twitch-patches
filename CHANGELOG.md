@@ -1,3 +1,9 @@
+## [4.5.0-dev.1](https://github.com/[secure]/overhypedcat-twitch-patches/compare/v4.4.1-dev.1...v4.5.0-dev.1) (2026-12-03)
+
+### New Features
+
+* Song removal listens every 20 s without resting, keeping one Shazam request spare ([e61bd8d](https://github.com/[secure]/overhypedcat-twitch-patches/commit/e61bd8d3e117537436989d322e5eb129882b5256))
+
 ## [4.4.1-dev.1](https://github.com/[secure]/overhypedcat-twitch-patches/compare/v4.4.0...v4.4.1-dev.1) (2026-12-03)
 
 ### Bug Fixes

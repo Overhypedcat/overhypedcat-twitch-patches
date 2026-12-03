@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-03T14:00:03",
-  "description": "## [4.4.1-dev.1](https://github.com/[secure]/overhypedcat-twitch-patches/compare/v4.4.0...v4.4.1-dev.1) (2026-12-03)\n\n### Bug Fixes\n\n* Debug mode ends when the app is closed instead of logging again at every start ([6e9abab](https://github.com/[secure]/overhypedcat-twitch-patches/commit/6e9abab8a88e3e33b87956af28f2da4217bdc433))\n* Song removal's Retry button shows while resting, and asks Shazam at once ([0f53783](https://github.com/[secure]/overhypedcat-twitch-patches/commit/0f53783f5b7df13d150595415c44918227dd8990))\n\n### Improvements\n\n* Song copies decode in up to four parts at once, at normal priority ([33096c8](https://github.com/[secure]/overhypedcat-twitch-patches/commit/33096c84dac62f9a0e53182040d5b54e3d7853d6))",
-  "download_url": "https://github.com/Overhypedcat/overhypedcat-twitch-patches/releases/download/v4.4.1-dev.1/patches-4.4.1-dev.1.mpp",
+  "created_at": "2026-12-03T14:17:32",
+  "description": "## [4.5.0-dev.1](https://github.com/[secure]/overhypedcat-twitch-patches/compare/v4.4.1-dev.1...v4.5.0-dev.1) (2026-12-03)\n\n### New Features\n\n* Song removal listens every 20 s without resting, keeping one Shazam request spare ([e61bd8d](https://github.com/[secure]/overhypedcat-twitch-patches/commit/e61bd8d3e117537436989d322e5eb129882b5256))",
+  "download_url": "https://github.com/Overhypedcat/overhypedcat-twitch-patches/releases/download/v4.5.0-dev.1/patches-4.5.0-dev.1.mpp",
   "signature_download_url": "",
-  "version": "4.4.1-dev.1"
+  "version": "4.5.0-dev.1"
 }
