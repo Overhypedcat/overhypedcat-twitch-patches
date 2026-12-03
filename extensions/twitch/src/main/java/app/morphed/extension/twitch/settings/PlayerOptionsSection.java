@@ -382,11 +382,10 @@ public final class PlayerOptionsSection {
             // a countdown: shown again at its next number
             section.removeCallbacks(tick[0]);
             if (on && lines.nextTick >= 0 && section.isAttachedToWindow()) section.postDelayed(tick[0], lines.nextTick);
-            // Retry: when there's a song to forget, a problem to try past, or a wait for the next clip to cut short
-            // (also while it checks the songs heard before or asks Shazam: the button doesn't come and go every few seconds)
-            boolean listening = s.step == null || StatusWords.LISTENING.equals(s.step)
-                    || StatusWords.CHECKING.equals(s.step) || StatusWords.ASKING.equals(s.step);
-            boolean retryable = on && Included.songRemoval() && (s.filtering || s.problem != null || listening);
+            // Retry: whenever song removal runs (a song to forget, a wait for the next clip to cut short) or a
+            // problem is there to try past; steady through its steps, so the sheet doesn't jump every few seconds
+            boolean running = !StatusWords.WAITING.equals(s.step);
+            boolean retryable = on && Included.songRemoval() && (s.filtering || s.problem != null || running);
             retryLine.setVisibility(retryable ? View.VISIBLE : View.GONE);
             // (removing a song: the button forgets it and starts over; after a problem: it tries again)
             retry.setText(s.problem == null && s.filtering ? "Restart" : "Retry");

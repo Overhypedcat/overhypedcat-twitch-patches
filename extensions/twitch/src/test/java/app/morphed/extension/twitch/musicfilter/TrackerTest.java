@@ -605,6 +605,43 @@ public class TrackerTest {
     }
 
     @Test
+    public void afterARetryListeningWaitsUntilTheSpareRequestIsBack() {
+        Heard heard = noise(12, 12);
+        FakeClock clock = new FakeClock();
+        double start = clock.now;
+        List<Double> askedAt = new ArrayList<>();
+        Tracker tracker = new Tracker(heard, new FakeLibrary(song(20)), sound -> {
+            askedAt.add(clock.now - start);
+            return null;
+        }, clock, new Budget(clock), new Events());
+        for (int tenth = 0; tenth <= 900; tenth++) { // 90 s, looked at every 0.1 s; Retry at 2 s
+            clock.now = start + tenth / 10.0;
+            if (tenth == 20) tracker.retrySoon();
+            tracker.look();
+        }
+        // 0: the first clip; 2: Retry (the spare); 40: the next clip, once two are there again; then every 20 s
+        assertEquals(askedAt.toString(), 5, askedAt.size());
+        assertEquals(0, askedAt.get(0), 1e-6);
+        assertEquals(2, askedAt.get(1), 0.11);
+        assertEquals(40, askedAt.get(2), 0.11);
+        assertEquals(60, askedAt.get(3), 0.11);
+        assertEquals(80, askedAt.get(4), 0.11);
+        assertEquals("the spare is there again", 0, tracker.budget.waitSeconds(), 1e-9);
+    }
+
+    @Test
+    public void aBudgetSaysWhenSeveralRequestsAreThere() {
+        FakeClock clock = new FakeClock();
+        Budget budget = new Budget(clock);
+        assertEquals(0, budget.waitSeconds(2), 1e-9);
+        budget.take();
+        assertEquals(0, budget.waitSeconds(1), 1e-9);
+        assertEquals(Budget.EVERY_S, budget.waitSeconds(2), 1e-9);
+        clock.now += 5;
+        assertEquals(Budget.EVERY_S - 5, budget.waitSeconds(2), 1e-9);
+    }
+
+    @Test
     public void aClipDueWhileShazamIsBusyWaitsAndSaysListening() {
         Heard heard = noise(12, 10);
         FakeClock clock = new FakeClock();
