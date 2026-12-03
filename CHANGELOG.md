@@ -1,3 +1,9 @@
+## [4.5.0-dev.3](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.5.0-dev.2...v4.5.0-dev.3) (2026-12-03)
+
+### Bug Fixes
+
+* Debug mode writes a crash to its log before the app ends ([f303905](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/f303905bf0f0a31d3546a964f7cfcdbb730564ce))
+
 ## [4.5.0-dev.2](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.5.0-dev.1...v4.5.0-dev.2) (2026-12-03)
 
 ### Bug Fixes
