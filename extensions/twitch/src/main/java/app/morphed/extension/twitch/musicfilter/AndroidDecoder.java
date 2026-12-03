@@ -69,7 +69,8 @@ public final class AndroidDecoder implements SongLibrary.Decoder {
                 DebugLog.log("Song removal: decoding " + videoId + " with Android's decoder, the app's can't: "
                         + unsupported.getMessage());
             } catch (SongProblem problem) {
-                if (TOO_LONG.equals(problem.getMessage())) throw problem; // (it would only fail again)
+                // (too long would only fail again; stopped means the song is no longer wanted)
+                if (TOO_LONG.equals(problem.getMessage()) || Thread.currentThread().isInterrupted()) throw problem;
                 DebugLog.log("Song removal: decoding " + videoId + " with Android's decoder, the app's failed: "
                         + problem.getMessage());
             }

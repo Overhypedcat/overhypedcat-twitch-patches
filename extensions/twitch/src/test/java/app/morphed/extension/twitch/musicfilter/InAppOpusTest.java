@@ -115,6 +115,18 @@ public class InAppOpusTest {
     }
 
     @Test
+    public void aStoppedDecodeSaysSoAndKeepsTheStop() {
+        Thread.currentThread().interrupt();
+        try {
+            InAppOpus.decode(packets, times, stereo(312), 4, 11 * 60 * 48000, 60);
+            fail();
+        } catch (SongProblem problem) {
+            assertEquals("decoding the download was stopped", problem.getMessage());
+            assertTrue("the stop is kept for the song thread", Thread.interrupted());
+        }
+    }
+
+    @Test
     public void theHeadIsRead() throws Exception {
         InAppOpus.Head head = InAppOpus.Head.parse(head(2, 312, -256, 0));
         assertEquals(2, head.channels);

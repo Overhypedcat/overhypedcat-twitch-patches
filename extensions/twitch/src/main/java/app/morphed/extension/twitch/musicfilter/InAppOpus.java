@@ -97,7 +97,8 @@ final class InAppOpus {
         Part[] parts = new Part[starts.length];
         for (int i = 0; i < starts.length; i++) {
             int end = i + 1 < starts.length ? starts[i + 1] : packets.length;
-            parts[i] = new Part(packets, i == 0 ? 0 : warmUpFrom(timesUs, starts[i]), starts[i], end, head.channels, maxFrames);
+            parts[i] = new Part(packets, i == 0 ? 0 : warmUpFrom(timesUs, starts[i]), starts[i], end, head.channels, maxFrames,
+                    i == 0 ? Thread.currentThread() : null);
         }
         List<Thread> threads = new ArrayList<>();
         try {
@@ -108,6 +109,7 @@ final class InAppOpus {
                 thread.start();
             }
             parts[0].run();
+            if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
             long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(limitS);
             for (Thread thread : threads) {
                 long left = TimeUnit.NANOSECONDS.toMillis(until - System.nanoTime());
@@ -162,10 +164,13 @@ final class InAppOpus {
         final int from, keepFrom, end, channels, maxFrames;
         final AndroidDecoder.ShortGrowable left, right;
         volatile boolean stopped;
+        /** The thread whose interruption stops this part as well, when it runs on that thread. */
+        final Thread caller;
         volatile Throwable failure;
         int failedAt = -1;
 
-        Part(byte[][] packets, int from, int keepFrom, int end, int channels, int maxFrames) {
+        Part(byte[][] packets, int from, int keepFrom, int end, int channels, int maxFrames, Thread caller) {
+            this.caller = caller;
             this.packets = packets;
             this.from = from;
             this.keepFrom = keepFrom;
@@ -182,7 +187,7 @@ final class InAppOpus {
             try {
                 OpusDecoder decoder = new OpusDecoder(RATE, channels);
                 short[] pcm = new short[MAX_PACKET_FRAMES * channels];
-                for (int i = from; i < end && !stopped; i++) {
+                for (int i = from; i < end && !stopped && (caller == null || !caller.isInterrupted()); i++) {
                     failedAt = i;
                     byte[] packet = packets[i];
                     int frames = decoder.decode(packet, 0, packet.length, pcm, 0, MAX_PACKET_FRAMES, false);
