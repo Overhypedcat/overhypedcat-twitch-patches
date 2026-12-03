@@ -282,6 +282,7 @@ public final class Tracker {
         unusable.clear();
         mismatched.clear();
         shifts.clear();
+        askAt = 0; // a rest (no music heard) is cut short: the viewer hears music now
         set(null, 0);
         listener.step(StatusWords.RESTARTING, 0);
         listen(null, true);

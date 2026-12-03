@@ -382,8 +382,9 @@ public final class PlayerOptionsSection {
             // a countdown: shown again at its next number
             section.removeCallbacks(tick[0]);
             if (on && lines.nextTick >= 0 && section.isAttachedToWindow()) section.postDelayed(tick[0], lines.nextTick);
-            // Retry: only when there's a song to forget or a problem to try past
-            boolean retryable = on && Included.songRemoval() && (s.filtering || s.problem != null);
+            // Retry: only when there's a song to forget, a problem to try past, or a rest to cut short
+            boolean retryable = on && Included.songRemoval()
+                    && (s.filtering || s.problem != null || StatusWords.RESTING.equals(s.step));
             retryLine.setVisibility(retryable ? View.VISIBLE : View.GONE);
             // (removing a song: the button forgets it and starts over; after a problem: it tries again)
             retry.setText(s.problem == null && s.filtering ? "Restart" : "Retry");

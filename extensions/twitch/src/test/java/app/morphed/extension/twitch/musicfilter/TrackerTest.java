@@ -593,6 +593,26 @@ public class TrackerTest {
     }
 
     @Test
+    public void aRetryWhileRestingAsksShazamAtOnce() {
+        Heard heard = noise(12, 11);
+        FakeClock clock = new FakeClock();
+        Events events = new Events();
+        int[] asked = {0};
+        Tracker tracker = new Tracker(heard, new FakeLibrary(song(20)), sound -> {
+            asked[0]++;
+            return null;
+        }, clock, new Budget(clock), events);
+        tracker.look();
+        clock.now += Tracker.LISTEN_GAP_S + Tracker.ASK_S;
+        tracker.look();
+        assertEquals(StatusWords.RESTING, events.lastStep());
+        clock.now += 20; // the budget has room again; the rest has about 30 s left
+        tracker.retrySoon();
+        tracker.look();
+        assertEquals("the retry asks without waiting out the rest", 3, asked[0]);
+    }
+
+    @Test
     public void aRestOverWhileShazamIsStillBusySaysListening() {
         Heard heard = noise(12, 10);
         FakeClock clock = new FakeClock();
