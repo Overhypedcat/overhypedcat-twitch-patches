@@ -25,7 +25,8 @@ lock and a few player options.
 - **Debug mode.** Shows what the patches do in a movable, foldable window and writes everything, including the
   video player's connections, the video's state and the phone's load, to
   `Downloads/TwitchMorphed-log-<date>.txt` for problem reports. Access tokens are removed from the log. It stays on
-  while the app runs, in the background too, and is off again once the app has been closed.
+  while the app runs, in the background too, and is off again once the app has been closed or stopped by Android,
+  which the app says when it next starts.
 
 <!-- PATCHES_START EXPANDED -->
 > **[v4.5.0-dev.1](https://github.com/Overhypedcat/overhypedcat-twitch-patches/releases/tag/v4.5.0-dev.1)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;8 patches total

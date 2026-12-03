@@ -99,15 +99,22 @@ public final class DebugLog {
     }
 
     /**
-     * At the app's start: Debug mode ends with the app (swiped away, killed, the phone restarted), so a switch left
-     * on is turned off rather than logging again on its own. Leaving the app for a while doesn't end it.
+     * At the app's start: Debug mode ends with the app (swiped away, stopped by Android to free memory, the phone
+     * restarted), so a switch left on is turned off rather than logging again on its own, and the user is told.
+     * The app only in the background, still running, keeps logging.
      */
-    public static synchronized void offAtStart() {
-        if (checkedOnStart) return;
-        checkedOnStart = true;
-        Context context = AdBreakIndicator.currentApplication();
-        if (context != null) endLeftOver(preferences(context));
+    public static void offAtStart() {
+        offAtStart(AdBreakIndicator.currentApplication());
     }
+
+    /** As offAtStart(), with the app's context; checked once, as soon as there is a context to check with. */
+    public static synchronized void offAtStart(Context context) {
+        if (checkedOnStart || context == null) return;
+        checkedOnStart = true;
+        if (endLeftOver(preferences(context))) tell(LEFT_OVER);
+    }
+
+    static final String LEFT_OVER = "Debug mode is off: the app was closed since it was switched on";
 
     /** Turns a switch left on by the app's last run off; whether there was one. */
     static boolean endLeftOver(SharedPreferences preferences) {
