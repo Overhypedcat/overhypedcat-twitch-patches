@@ -1,3 +1,9 @@
+## [4.6.0-dev.1](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.5.0...v4.6.0-dev.1) (2026-12-07)
+
+### New Features
+
+* Ad blocker asks Twitch's other players ahead of breaks, logged in and as more player types ([bf9bdb7](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/bf9bdb7255d762c57ac1f600712c6235a4085366))
+
 ## [4.5.0](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.4.0...v4.5.0) (2026-12-03)
 
 ### Bug Fixes
