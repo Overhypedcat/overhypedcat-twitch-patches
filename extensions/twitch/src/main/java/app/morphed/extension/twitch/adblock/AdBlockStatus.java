@@ -35,7 +35,7 @@ public final class AdBlockStatus {
     }
 
     static final String WATCHING = "No ads so far";
-    static final String CUTTING = "Cutting an ad out (no ad-free stream)";
+    static final String CUTTING = "Waiting for ad-free feed (the ad is cut out)";
     static final String CLIENT_AD = "Stopped an ad the app plays itself";
     static final String BREAK_OVER = "Ad break over";
 

@@ -35,6 +35,12 @@ public final class Tracker {
     static final int LIMITED_S = 60; // Shazam refused: left alone this long, doubling each time...
     static final int LIMITED_MAX_S = 240; // ...up to this
     static final int WAVER = Align.REACH; // a place found this few samples off is no move
+    /**
+     * The look through the songs heard before takes a while (seconds, with many of them), and the clip is sent after
+     * it: so the look for a clip starts this many times its last duration before the clip is due, and the clip goes
+     * out on time (a look that takes longer still has it go out late by the difference).
+     */
+    static final double KNOWN_LEAD = 1.25;
     static final int RETRIES = 2; // a song named that couldn't be taken out yet is tried again this many times
     static final String RATE_LIMIT = "Shazam rate limit";
 
@@ -139,6 +145,9 @@ public final class Tracker {
     private Song retrySong;
     private int retryLeft;
     private double askAt;
+    private double knownAt = Double.NEGATIVE_INFINITY; // when the songs heard before were last looked through (its start)
+    private double knownTook; // how long that look took
+    private double knownFor = Double.NaN; // the askAt of the clip that look was for (NaN: for none yet)
     private final Set<String> mismatched = new HashSet<>();
     private SongCopy loaded; // one copy kept: memory
     private long askedFrom;
@@ -388,28 +397,48 @@ public final class Tracker {
             return;
         }
         nextAt = now + KNOWN_S;
-        if (song == null && retrySong != null && !fresh) { // named before and not done with: tried again
+        // Named before and not done with: tried again without a request. Tried enough (none left): Shazam is asked
+        // first, at its usual time, so another song starting meanwhile is noticed.
+        if (song == null && retrySong != null && retryLeft > 0 && !fresh) {
             song = retrySong;
-            if (retryLeft > 1) retryLeft -= 1;
-            else retrySong = null;
+            retryLeft -= 1;
         }
-        if (song == null && !fresh) song = known(); // a song heard before: told without asking Shazam
+        // (not looked through again for the clip the last look was for, which only waits for its time or for Shazam's
+        // budget: the look takes seconds, in which the clip would wait on, a look later each time)
+        boolean looked = knownFor == askAt && now - knownAt < KNOWN_S;
+        if (song == null && !fresh && !looked) {
+            song = known(); // a song heard before: told without asking Shazam
+            knownAt = now;
+            knownTook = clock.seconds() - now;
+            knownFor = Double.NaN;
+        }
         if (song == null) {
+            double after = clock.seconds(); // (the look may have taken a while)
+            double lead = Math.min(KNOWN_LEAD * knownTook, KNOWN_S / 2.0);
+            double dueIn = askAt - after;
             // A routine clip (the last one heard no song) leaves a request spare: listening alone would use every
             // refill, and a song's end, a lost song or Retry would then wait. The first clip, and those, need one.
-            double wait = Math.max(shazamWait(routine && !fresh ? 2 : 1), askAt - now);
+            double wait = Math.max(shazamWait(routine && !fresh ? 2 : 1), dueIn);
             if (wait > 0) {
-                nextAt = now + Math.min(wait, KNOWN_S); // meanwhile still looked for among the songs heard before
+                if (!looked && !fresh && dueIn <= lead) knownFor = askAt; // this look was the clip's: it goes out next
+                if (knownFor == askAt) nextAt = Math.min(now + KNOWN_S, after + wait);
+                else nextAt = nextLook(after, wait, lead); // meanwhile still looked for among the songs heard before
                 if (betweenUntil > 0 && now >= betweenUntil) sayBetween(); // a rest over, Shazam still busy
                 return;
             }
             take();
-            askAt = now + LISTEN_GAP_S + ASK_S; // the next clip starts after this one's end and a gap
-            nextAt = Math.min(nextAt, askAt);
+            askAt = after + LISTEN_GAP_S + ASK_S; // the next clip starts after this one's end and a gap
+            nextAt = nextLook(after, LISTEN_GAP_S + ASK_S, lead);
+            // (a clip that waited went out without a look: the next look isn't put off)
+            if (after - knownAt < KNOWN_S) nextAt = Math.min(nextAt, knownAt + KNOWN_S);
+            Heard.Stretch latest = heard.latest(ASK_S * RATE); // the latest: the look may have taken a while
+            if (latest != null) sound = latest;
             askedFrom = sound.start;
             listener.step(StatusWords.ASKING, 0);
             song = ask(sound.samples);
             limited = 0; // Shazam answered
+            // the song tried enough isn't what plays now: afresh, should it come back
+            if (retrySong != null && retryLeft == 0 && !retrySong.equals(song)) retrySong = null;
             if (song == null) {
                 if (told != null) tell(null, 0); // Shazam answered: whatever failed before works again
                 routine = true;
@@ -466,17 +495,17 @@ public final class Tracker {
         }
         if (compared && !mismatched.contains(song.key)) { // once could be talking over it: tried again
             mismatched.add(song.key);
-            tryAgain(song);
+            boolean soon = tryAgain(song);
             tell(StatusWords.problem("No match yet", "YouTube's copy of " + song
-                    + " doesn't line up with the stream yet, trying again"), LISTEN_S); // (counts the retry down)
+                    + " doesn't line up with the stream yet, trying again"), soon ? LISTEN_S : 0); // (counts it down)
             return;
         }
         if (compared) {
             unusable.put(song.key, StatusWords.problem("Only other versions", "YouTube has only other versions of "
                     + song + " than the one playing"));
         } else if (failed != null) { // not held against the song: it may download next time
-            tryAgain(song);
-            tell(failed, LISTEN_S); // (counts the retry down)
+            boolean soon = tryAgain(song);
+            tell(failed, soon ? LISTEN_S : 0); // (counts the retry down)
             return;
         } else {
             unusable.put(song.key, StatusWords.problem("Not on YouTube", song + " isn't on YouTube Music or YouTube"));
@@ -569,14 +598,36 @@ public final class Tracker {
         return song;
     }
 
-    /** Have the next look (soon) try this song again, without asking Shazam (unless it's been tried enough). */
-    private void tryAgain(Song song) {
+    /**
+     * Have the next look (soon) try this song again, without asking Shazam; whether it will. Tried enough that way
+     * (RETRIES times since Shazam named it, and it wasn't taken out since): Shazam is asked next, at its usual time, as
+     * a routine clip, and the song tried once more if it names it again; so another song starting meanwhile is noticed.
+     */
+    private boolean tryAgain(Song song) {
         if (retrySong == null || !retrySong.equals(song)) {
             retrySong = song;
             retryLeft = RETRIES;
         }
+        if (retryLeft == 0) {
+            routine = true;
+            nextAt = Math.min(nextAt, Math.max(askAt, clock.seconds())); // (a look when Shazam's time comes)
+            between(StatusWords.LISTENING, 0);
+            return false;
+        }
         nextAt = clock.seconds() + LISTEN_S;
         between(StatusWords.RETRYING, nextAt);
+        return true;
+    }
+
+    /**
+     * When to look next, with Shazam asked wait s after {@code after}: every KNOWN_S the songs heard before are looked
+     * for, the last of those looks lead s before the clip.
+     */
+    private double nextLook(double after, double wait, double lead) {
+        double rest = ((wait - lead) % KNOWN_S + KNOWN_S) % KNOWN_S;
+        double at = after + (rest > 0.5 ? rest : rest + KNOWN_S);
+        // (never sooner after the last look than KNOWN_S, but for the clip's own)
+        return Math.min(Math.max(at, knownAt + KNOWN_S), Math.max(after + wait - lead, after));
     }
 
     /** A copy that couldn't be had (its message is a problem's words and sentence); another may do. */
@@ -634,6 +685,7 @@ public final class Tracker {
         misses = 0;
         routine = false;
         retrySong = null;
+        knownFor = Double.NaN;
         askAt = had && next == null ? clock.seconds() + wait : 0.0;
         nextAt = clock.seconds() + (next != null ? CHECK_S : 0);
         if (next != null) told = null; // (the session clears the problem when a song is taken out)

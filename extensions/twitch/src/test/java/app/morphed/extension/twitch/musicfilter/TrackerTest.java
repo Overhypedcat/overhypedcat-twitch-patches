@@ -406,6 +406,58 @@ public class TrackerTest {
     }
 
     @Test
+    public void aSongWhoseDownloadKeepsFailingHasShazamAskedAgainOnItsBeat() {
+        SongCopy copy = song(20);
+        FakeClock clock = new FakeClock();
+        Events events = new Events();
+        FakeLibrary library = new FakeLibrary(copy);
+        library.downloads = true;
+        library.downloadFails = new SongProblem("the download failed: timed out");
+        double start = clock.now;
+        List<Double> askedAt = new ArrayList<>();
+        Tracker tracker = new Tracker(heardFrom(copy, 0, 12), library, sound -> {
+            askedAt.add(clock.now - start);
+            return new Song("k", "T", "A");
+        }, clock, new Budget(clock), events);
+        while (clock.now < start + 45) {
+            tracker.look();
+            clock.now += 0.1;
+        }
+        // named once, tried twice more without a request, then Shazam is asked again when its clip is due
+        assertEquals(askedAt.toString(), 3, askedAt.size());
+        assertEquals(20.0, askedAt.get(1), 0.11);
+        assertEquals(40.0, askedAt.get(2), 0.11);
+        assertEquals("the first answer: a try and two retries; each answer after: one try", 5, library.loaded.size());
+    }
+
+    @Test
+    public void aSlowLookThroughKnownSongsStartsAheadSoTheClipGoesOutOnTime() {
+        Heard heard = noise(12, 6);
+        FakeClock clock = new FakeClock();
+        FakeLibrary library = new FakeLibrary(song(20)) {
+            @Override
+            public List<Tracker.Known> heardBefore() {
+                clock.now += 2; // a look through many songs takes a while
+                return known;
+            }
+        };
+        double start = clock.now;
+        List<Double> askedAt = new ArrayList<>();
+        Tracker tracker = new Tracker(heard, library, sound -> {
+            askedAt.add(clock.now - start);
+            return null;
+        }, clock, new Budget(clock), new Events());
+        while (clock.now < start + 70) {
+            tracker.look();
+            clock.now += 0.1;
+        }
+        assertTrue(askedAt.toString(), askedAt.size() >= 3);
+        for (int i = 1; i < askedAt.size(); i++) {
+            assertEquals("every 20 s, not 20 s and a look: " + askedAt, 20.0, askedAt.get(i) - askedAt.get(i - 1), 0.11);
+        }
+    }
+
+    @Test
     public void budgetAllowsTwoAtOnceThenOneEveryTwentySeconds() {
         FakeClock clock = new FakeClock();
         Budget budget = new Budget(clock);

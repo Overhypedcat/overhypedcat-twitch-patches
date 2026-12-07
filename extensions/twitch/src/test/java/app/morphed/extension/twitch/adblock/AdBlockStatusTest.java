@@ -29,7 +29,7 @@ public class AdBlockStatusTest {
             assertEquals("Blocking an ad, 480p meanwhile", AdBlockStatus.status().line());
             AdBlockStatus.blocking("480p"); // every poll of the break: told once
             AdBlockStatus.blocking(null);
-            assertEquals("Cutting an ad out (no ad-free stream)", AdBlockStatus.status().line());
+            assertEquals("Waiting for ad-free feed (the ad is cut out)", AdBlockStatus.status().line());
             AdBlockStatus.breakOver();
             assertEquals("Ad break over", AdBlockStatus.status().line());
             assertEquals(4, told.size());

@@ -241,7 +241,8 @@ public final class StreamAdsPatch {
         Logger logger = LOGGER;
         Http http = new LoggingHttp(new UrlConnectionHttp(), logger, System::currentTimeMillis);
         BackupStreamFinder backups = new BackupStreamFinder(
-                http, new AccessTokenClient(http), logger, System::currentTimeMillis, PROBLEMS);
+                http, new AccessTokenClient(http, app.morphed.extension.twitch.unlock.TwitchLogin::token, logger), logger,
+                System::currentTimeMillis, PROBLEMS);
         AdBlocker.BreakListener breaks = new AdBlocker.BreakListener() {
             @Override
             public void onBlocking(String quality) {

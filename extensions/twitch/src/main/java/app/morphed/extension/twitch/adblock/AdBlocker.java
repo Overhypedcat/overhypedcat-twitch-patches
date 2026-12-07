@@ -45,6 +45,27 @@ public final class AdBlocker {
     /** A watched stream polls every ~2 seconds; quiet this long means no stream is open. */
     private static final long WATCHING_MS = 6_000;
     private static final int MAX_PREVIEW_VARIANTS = 500;
+    /** The other players' copies are asked for this long after a stream loads, if it plays: flicking asks nothing. */
+    static final long ASK_AHEAD_MS = 4_000;
+
+    /** Runs work later, off the thread that asks. */
+    public interface Later {
+        void after(long ms, Runnable work);
+
+        Later THREAD = new Later() {
+            private final java.util.concurrent.ScheduledExecutorService timer =
+                    java.util.concurrent.Executors.newSingleThreadScheduledExecutor(runnable -> {
+                        Thread thread = new Thread(runnable, "TwitchMorphed-later");
+                        thread.setDaemon(true);
+                        return thread;
+                    });
+
+            @Override
+            public void after(long ms, Runnable work) {
+                timer.schedule(work, ms, java.util.concurrent.TimeUnit.MILLISECONDS);
+            }
+        };
+    }
     private static final Pattern TOKEN_PARAMETER = Pattern.compile("[?&]token=([^&]+)");
     private static final Pattern PLAYER_TYPE = Pattern.compile("\"player_type\"\\s*:\\s*\"([^\"]+)\"");
 
@@ -77,6 +98,7 @@ public final class AdBlocker {
     private final LongSupplier clock;
     private final BreakListener breaks;
     private final Problem.Reporter problems;
+    private final Later later;
     private final Map<String, StreamSession> sessionsByVariant = new ConcurrentHashMap<>();
     /**
      * Qualities of previews, oldest first. Only the oldest are dropped when it is full: forgetting a
@@ -92,11 +114,17 @@ public final class AdBlocker {
 
     public AdBlocker(BackupStreamFinder backups, Logger logger, LongSupplier clock,
                      BreakListener breaks, Problem.Reporter problems) {
+        this(backups, logger, clock, breaks, problems, Later.THREAD);
+    }
+
+    AdBlocker(BackupStreamFinder backups, Logger logger, LongSupplier clock,
+              BreakListener breaks, Problem.Reporter problems, Later later) {
         this.backups = backups;
         this.logger = logger;
         this.clock = clock;
         this.breaks = breaks;
         this.problems = problems;
+        this.later = later;
     }
 
     /**
@@ -287,10 +315,19 @@ public final class AdBlocker {
             logger.log("Ignoring preview of " + channel);
             return;
         }
+        StreamSession playing = playing(channel, now);
         StreamSession session = new StreamSession(channel, url, master, now);
+        // The player started again on the stream it plays: the other players' lists go on with it, so its next break
+        // doesn't have to ask for them inside the break (where each would bring a pre-roll of its own).
+        if (playing != null) {
+            for (Map.Entry<String, String> known : playing.backupMasters.entrySet()) {
+                session.backupMasters.putIfAbsent(known.getKey(), known.getValue());
+            }
+        }
         for (MasterPlaylist.Variant variant : master.variants) {
             sessionsByVariant.put(UrlKey.of(variant.url), session);
         }
+        askAheadLater(session);
         StringBuilder qualities = new StringBuilder();
         for (MasterPlaylist.Variant variant : master.variants) {
             if (qualities.length() > 0) qualities.append(", ");
@@ -358,6 +395,7 @@ public final class AdBlocker {
             if (session.inAdBreak) {
                 logger.log("Ad markers gone on " + session.channel);
                 session.inAdBreak = false;
+                askAheadLater(session); // (asking ahead was held off while it was on)
             }
         } else if (!session.inAdBreak) {
             session.inAdBreak = true;
@@ -452,6 +490,49 @@ public final class AdBlocker {
         if (resolution == null) return null;
         int x = resolution.indexOf('x');
         return x < 0 ? resolution : resolution.substring(x + 1) + "p";
+    }
+
+    /** The stream of this channel the player plays now (polled lately), or null. */
+    private StreamSession playing(String channel, long now) {
+        StreamSession found = null;
+        for (StreamSession known : sessionsByVariant.values()) {
+            if (known.standalone || !known.channel.equals(channel) || known.lastVariantUrl == null
+                    || now - known.lastSeen >= WATCHING_MS) continue;
+            if (found == null || known.lastSeen > found.lastSeen) found = known;
+        }
+        return found;
+    }
+
+    /** How many times asking ahead is put off while the stream isn't played yet, or a search is on. */
+    static final int ASK_AHEAD_TRIES = 5;
+
+    /**
+     * The other players asked for ahead of this stream's breaks, a while after it starts playing (or after a break):
+     * only while it's still played and no break is on (asked inside one, a token gets a pre-roll of its own).
+     */
+    private void askAheadLater(StreamSession session) {
+        askAheadLater(session, ASK_AHEAD_TRIES);
+    }
+
+    private void askAheadLater(StreamSession session, int triesLeft) {
+        later.after(ASK_AHEAD_MS, () -> {
+            try {
+                if (session.inAdBreak || !sessionsByVariant.containsValue(session)) return; // (the break's end asks)
+                if (stillPlayed(session) && !session.searching.get()) {
+                    backups.askAhead(session);
+                } else if (triesLeft > 1) {
+                    askAheadLater(session, triesLeft - 1); // (not played yet, or paused a moment, or searching)
+                }
+            } catch (Throwable t) {
+                problems.report(Problem.PROCESSING_FAILED, "asking ahead: " + t);
+            }
+        });
+    }
+
+    /** Still the player's: kept, polled since it loaded, and lately. */
+    private boolean stillPlayed(StreamSession session) {
+        return sessionsByVariant.containsValue(session) && session.lastSeen != session.loadedAt
+                && clock.getAsLong() - session.lastSeen < WATCHING_MS;
     }
 
     private void forgetIdleSessions(long now) {

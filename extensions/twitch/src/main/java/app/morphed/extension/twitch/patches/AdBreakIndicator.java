@@ -41,8 +41,8 @@ import app.morphed.extension.twitch.ui.Windows;
  * previews play muted), over that player's own video view, and never anywhere else.
  */
 final class AdBreakIndicator {
-    /** Hide the label if no playlist update arrives for this long, for example after leaving the stream. */
-    private static final long STALE_MS = 15_000;
+    /** The label goes this long after the last poll that blocked an ad (paused mid-break, it doesn't linger). */
+    private static final long STALE_MS = 5_000;
     private static final long FLASH_MS = 3_000;
     /** Twitch's player view; its video surface is the one to label. Not obfuscated. */
     private static final String TWITCH_PLAYER_VIEW = "TwitchPlayerView";
@@ -69,7 +69,8 @@ final class AdBreakIndicator {
     }
 
     void show(String quality) {
-        show(quality == null ? "Blocking ads" : "Blocking ads (" + quality + ")", STALE_MS);
+        // (no copy: the picture waits on what it has for an ad-free one, said so it isn't taken for a hang)
+        show(quality == null ? "Waiting for ad-free feed" : "Blocking ads (" + quality + ")", STALE_MS);
     }
 
     /**

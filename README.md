@@ -8,7 +8,8 @@ lock and a few player options.
 
 - **Ad blocker.** Live streams play without the ads Twitch stitches into them, and the main page shows no banner
   or feed ads. While an ad is being skipped, a small label on the video says so ("Blocking ads (480p)" while the
-  stream comes from an ad-free source, "Ad blocked" when an ad the app plays itself is stopped).
+  stream comes from an ad-free source, "Waiting for ad-free feed" while the picture waits for one, "Ad blocked" when
+  an ad the app plays itself is stopped).
 - **Song removal.** Switched on per channel, it takes recorded songs out of the stream's sound while the
   streamer's voice and the game stay. A pill beside the viewer count shows what it is doing ("Listening",
   "Removing song", "Retrying 6 s") or what went wrong. Songs heard before are recognised again without a new
@@ -64,7 +65,12 @@ video player is Amazon IVS, whose classes the extension compiles against through
 
 - **Ad blocker.** The IVS player's HTTP client is wrapped, so every HLS playlist passes through the extension.
   Playlists with stitched ads are replaced with the same stream requested as another player type that has no ad,
-  stitched together with continuous segment numbering; if every player type has the ad, its segments are cut out.
+  stitched together with continuous segment numbering; if every player type has the ad, its segments are cut out and
+  the player waits while the search goes on every 4 s. The other player types are asked as Twitch's Android app
+  with the viewer's login (asked again logged out when Twitch refuses the login), as its iOS app, as the website, and three Android types logged out as a device of their
+  own; their playlist lists are asked for 4 s after a stream starts playing and after each break, ahead of its breaks (a token asked
+  inside a break brings a pre-roll of its own). Debug mode logs what Twitch made of each token ask (logged in, its
+  ad flags), never the login itself.
   Playlists without ads are handed on as Twitch sent them. Ad and tracking servers are refused in the app's DNS
   lookup, and the app's own ad eligibility check is made to answer as for a Turbo viewer.
 - **Song removal.** The audio renderer is hooked. Shazam identifies the song, a clean copy is downloaded from

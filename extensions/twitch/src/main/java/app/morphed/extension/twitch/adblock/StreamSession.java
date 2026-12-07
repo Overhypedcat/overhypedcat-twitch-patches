@@ -40,6 +40,10 @@ final class StreamSession {
     final Map<String, QualityState> qualities = new HashMap<>();
     /** Backup master playlist per player type, reused until it turns out stale. */
     final Map<String, String> backupMasters = new ConcurrentHashMap<>();
+    /** Per player type: its master playlist being asked for (ahead of a break, or by a search), not asked again. */
+    final Map<String, Future<String>> pendingMasters = new ConcurrentHashMap<>();
+    /** When the stream's playlist list came: asked ahead only once it was played since. */
+    final long loadedAt;
     /** Backup chosen per quality for the current ad break. */
     final Map<String, BackupStreamFinder.Result> backupResults = new ConcurrentHashMap<>();
     /** Refreshes in a row of the backup in use that failed or ran out of time, per quality. */
@@ -78,7 +82,7 @@ final class StreamSession {
     boolean quiet;
 
     /** The playlist carries ad markers (with or without ad segments). */
-    boolean inAdBreak;
+    volatile boolean inAdBreak; // (read by asking ahead, on its own thread)
     volatile long lastSeen;
     /** The quality (master playlist URL) polled most recently. */
     volatile String lastVariantUrl;
@@ -90,6 +94,7 @@ final class StreamSession {
         this.masterUrl = masterUrl;
         this.master = master;
         this.lastSeen = now;
+        this.loadedAt = now;
     }
 
     /** The master playlist URL of the quality {@code url} belongs to. */

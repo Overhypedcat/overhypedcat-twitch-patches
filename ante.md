@@ -161,7 +161,7 @@ Patches for the Twitch Android app, applied with Morphe. They block the ads Twit
 - kind: page (one page, screen or window of a frontend)
 - in: P2 [Patched Twitch app]
 - does: Views added into the React Native and native player controls, following them on every frame
-- shows: Ad label ("Blocking ads (480p)", "Ad blocked"), song pill beside the viewer count ("Listening", "Removing song", "Retrying 6 s" or the problem), padlock in full screen
+- shows: Ad label ("Blocking ads (480p)", "Waiting for ad-free feed", "Ad blocked"), song pill beside the viewer count ("Listening", "Removing song", "Retrying 6 s" or the problem), padlock in full screen
 - actions: Lock the screen with the padlock; tap three times to unlock
 
 ### P20: Player HTTP hook
@@ -176,7 +176,7 @@ Patches for the Twitch Android app, applied with Morphe. They block the ads Twit
 ### P21: Ad blocker
 - kind: module (a piece of code with one job inside a frontend or backend: a component, library or service class)
 - in: P3 [Extension]
-- does: Replaces playlists with stitched ads by the same stream requested as another player type without the ad, with continuous segment numbering; cuts the ad segments out when every player type has it
+- does: Replaces playlists with stitched ads by the same stream requested as another player type without the ad (asked as Twitch's Android app with the viewer's login (again logged out when Twitch refuses it), as its iOS app, as the website, and three Android types logged out; their playlist lists asked 4 s after a stream starts playing and after each break, ahead of its breaks), with continuous segment numbering; cuts the ad segments out when every player type has it, and the player waits while the search goes on every 4 s
 - trigger: Every live media playlist
 - result: An ad-free playlist, or Twitch's own when it has no ad; a problem code when it can't (E1 to E4)
 - tech.language: Java (adblock/, hls/)
@@ -294,7 +294,7 @@ Patches for the Twitch Android app, applied with Morphe. They block the ads Twit
   - "yes" -> S7
   - "no" -> S8
 - S7 end by P28 [Player UI]: The ad-free playlist is stitched in with continuous numbering; the label says "Blocking ads (480p)"
-- S8 end by P28 [Player UI]: The ad segments are cut out; the line under the switch shows E2
+- S8 end by P28 [Player UI]: The ad segments are cut out and the label says "Waiting for ad-free feed"; the line under the switch shows E2
 
 ### F2: Remove a song
 - S9 step by P15 [Player Options: Patches]: Viewer switches Song removal on for the channel
