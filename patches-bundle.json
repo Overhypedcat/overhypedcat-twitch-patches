@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-07T13:08:34",
-  "description": "## [4.6.0-dev.1](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.5.0...v4.6.0-dev.1) (2026-12-07)\n\n### New Features\n\n* Ad blocker asks Twitch's other players ahead of breaks, logged in and as more player types ([bf9bdb7](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/bf9bdb7255d762c57ac1f600712c6235a4085366))",
-  "download_url": "https://github.com/Overhypedcat/overhypedcat-twitch-patches/releases/download/v4.6.0-dev.1/patches-4.6.0-dev.1.mpp",
+  "created_at": "2026-12-09T12:14:39",
+  "description": "## [4.6.0](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.5.0...v4.6.0) (2026-12-09)\n\n### New Features\n\n* Ad blocker asks Twitch's other players ahead of breaks, logged in and as more player types ([bf9bdb7](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/bf9bdb7255d762c57ac1f600712c6235a4085366))",
+  "download_url": "https://github.com/Overhypedcat/overhypedcat-twitch-patches/releases/download/v4.6.0/patches-4.6.0.mpp",
   "signature_download_url": "",
-  "version": "4.6.0-dev.1"
+  "version": "4.6.0"
 }
