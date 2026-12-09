@@ -13,7 +13,7 @@
 > - `## Screens` designs pages as trees of elements, indented two spaces per level. Rows, columns and grids lay out their children and adapt to the width; `size` is fill, fit or a share of the row or column.
 > - In a screen, `-> P5` goes to page P5, or opens it if it is a dialog, sheet or pop-up; `=> P7` sends to part P7; `-> close` closes the dialog it is on.
 
-Status: v4.6.0 released (2026-12-09); on dev: the Mor 2.0.13 to 2.1.2 port (black ad cover, break count, Ear condom, speed follower, unlock re-ask); written from the code on 2026-12-09. Supported Twitch versions: 32.4.0 and 31.8.0. Testing is on a real phone through the dev pre-release channel: Twitch's login sends a Google Play Integrity token to its login server (PassportPlayIntegrityAttestationRequest), which emulators fail.
+Status: v4.6.0 released (2026-12-09); on dev (v4.7.0-dev.2, later commits unreleased): Twitch 32.4.0 and the Mor 2.0.13 to 2.1.2 port (black ad cover, break count, Ear condom with its graph, speed follower, unlock re-ask); written from the code on 2026-12-09. Supported Twitch versions: 32.4.0 and 31.8.0. Testing is on a real phone through the dev pre-release channel: Twitch's login sends a Google Play Integrity token to its login server (PassportPlayIntegrityAttestationRequest), which emulators fail.
 
 ## Overview
 Patches for the Twitch Android app, applied with Morphe. They block the ads Twitch stitches into live streams and its banner and feed ads, take recorded songs out of a stream's sound, unlock the higher qualities Twitch offers only in some countries through the viewer's own WireGuard server, start every stream at its highest quality, and add a screen lock in full screen. Each feature is switched in the video player's Options, says what it is doing or what went wrong, and Debug mode writes a log for problem reports.
@@ -133,7 +133,7 @@ Patches for the Twitch Android app, applied with Morphe. They block the ads Twit
 - kind: page (one page, screen or window of a frontend)
 - in: P2 [Patched Twitch app]
 - does: The patches' switches in the video player's Options sheet, in every layout (a Patches row opens them in the vertical view)
-- shows: Ad blocker, Song removal, Ear condom, Quality unlock and Highest quality switches, each with a line saying what it is doing now or what went wrong (codes E1 to E7); under the ad blocker, the ad breaks blocked since install; under the Ear condom, while it is on, its limit slider (-60 to 0 dB)
+- shows: Ad blocker, Song removal, Ear condom, Quality unlock and Highest quality switches, each with a line saying what it is doing now or what went wrong (codes E1 to E7); under the ad blocker, the ad breaks blocked since install; under the Ear condom, while it is on, its graph (the loudness heard over the last 8 s on a squircle panel, the limit as a line across it, what goes over in purple; its height from its width) and its limit slider (-60 to 0 dB); a line under its switch when the stream's sound format is one it can't work on
 - actions: Switch each feature on or off; drag the Ear condom's limit
 
 ### P16: Patch settings
@@ -161,7 +161,7 @@ Patches for the Twitch Android app, applied with Morphe. They block the ads Twit
 - kind: page (one page, screen or window of a frontend)
 - in: P2 [Patched Twitch app]
 - does: Views added into the React Native and native player controls, following them on every frame
-- shows: Ad label ("Blocking ads (480p)", "Ad blocked"), a black cover over the video while an ad is cut out with no ad-free copy ("Ad ends in 1:23" and why; the sound muted, the controls still working), song pill beside the viewer count ("Listening", "Removing song", "Retrying 6 s" or the problem), padlock in full screen
+- shows: Ad label ("Blocking ads (480p)", "Ad blocked"), a black cover over the video while an ad is cut out with no ad-free copy ("Ad ends in 1:23" and why; the sound muted, the controls still working; off as soon as the newest segment is past the ad), "Waiting for ad-free feed" while another search for a copy still runs, song pill beside the viewer count ("Listening", "Removing song", "Retrying 6 s" or the problem), padlock in full screen
 - actions: Lock the screen with the padlock; tap three times to unlock
 
 ### P20: Player HTTP hook
@@ -176,7 +176,7 @@ Patches for the Twitch Android app, applied with Morphe. They block the ads Twit
 ### P21: Ad blocker
 - kind: module (a piece of code with one job inside a frontend or backend: a component, library or service class)
 - in: P3 [Extension]
-- does: Replaces playlists with stitched ads by the same stream requested as another player type without the ad (asked as Twitch's Android app with the viewer's login (again logged out when Twitch refuses it), as its iOS app, as the website, and three Android types logged out; their playlist lists asked 4 s after a stream starts playing and after each break, ahead of its breaks), with continuous segment numbering; cuts the ad segments out when every player type has it, and the player waits under the black cover while the search goes on every 4 s (its countdown from the DATERANGE duration and POD-FILLED-DURATION; a new count under 3 s shorter or 1 s longer than the running one is ignored); among equal backup qualities, the player's own codec first; an unlocked stream's copies asked for through the VPN tunnel; counts the breaks blocked
+- does: Replaces playlists with stitched ads by the same stream requested as another player type without the ad (asked as Twitch's Android app with the viewer's login (again logged out when Twitch refuses it), as its iOS app, as the website, and three Android types logged out; their playlist lists asked 4 s after a stream starts playing and after each break, ahead of its breaks), with continuous segment numbering; cuts the ad segments out when every player type has it, and the player waits under the black cover while the search goes on every 4 s (its countdown from the DATERANGE duration and POD-FILLED-DURATION; a new count under 3 s shorter or 1 s longer than the running one is ignored); among equal backup qualities, the player's own codec first; an unlocked stream's copies asked for through the VPN tunnel; the cover comes off as soon as the newest segment is past the ad; a poll older than the newest seen (told by segment sequence numbers; a jump back of more than 30 taken as a new numbering, not as old) changes nothing; counts the breaks blocked, each break once (Twitch's client-side ad declined within 60 s of the last counts with it)
 - trigger: Every live media playlist
 - result: An ad-free playlist, or Twitch's own when it has no ad; a problem code when it can't (E1 to E4)
 - tech.language: Java (adblock/, hls/)
@@ -257,10 +257,10 @@ Patches for the Twitch Android app, applied with Morphe. They block the ads Twit
 ### P30: Ear condom
 - kind: module (a piece of code with one job inside a frontend or backend: a component, library or service class)
 - in: P3 [Extension]
-- does: A loudness limiter on the stream's sound, after song removal or on its own: the RMS of a 10 ms window (the player's volume counted in) against the limit, 5 ms look-ahead, 1.5 ms attack, 0.1 s hold, 0.2 s release
+- does: A loudness limiter on the stream's sound, after song removal or on its own: the RMS of a 10 ms window (the player's volume counted in) against the limit, 5 ms look-ahead, 1.5 ms attack, 0.1 s hold, 0.2 s release; tells the loudest level 20 times a second, only for the stream heard (not a muted preview or the last stream's player playing out), for the graph in the player's Options (a pause drawn as silence)
 - trigger: Every audio buffer of the IVS AudioTrackRenderer, with the Ear condom on
-- result: The sound no louder than the limit
-- tech.language: Java (musicfilter/EarCondom); 48 kHz streams only
+- result: The sound no louder than the limit; the levels of the last seconds for its graph
+- tech.language: Java (musicfilter/EarCondom, EarCondomLevels; ui/EarCondomGraph); 48 kHz streams only
 - tech.runtime: Inside the patched app, on the phone
 
 ## Links
