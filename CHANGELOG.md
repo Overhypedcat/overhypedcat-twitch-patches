@@ -1,3 +1,11 @@
+## [4.7.0-dev.2](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.7.0-dev.1...v4.7.0-dev.2) (2026-12-09)
+
+### Bug Fixes
+
+* A numbering reset is not taken for a stale poll; neutral words once the ad is past ([76ea6bd](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/76ea6bd921fb5aa2004f4b6f1e8fed163b9221af))
+* A stale poll is told by sequence numbers, the Options line says the stream plays again ([4fc3cfe](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/4fc3cfe92884faf51acf650bd6a0a1f58acfeebe))
+* Ad cover off once the live edge is past the ad, a stale search starts no wait, one break counted once ([59f4d6b](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/59f4d6b1a004afcf40b16b7fc2ca779ff3a0b0bb))
+
 ## [4.7.0-dev.1](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.6.0...v4.7.0-dev.1) (2026-12-09)
 
 ### New Features

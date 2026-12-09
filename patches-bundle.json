@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-09T12:49:56",
-  "description": "## [4.7.0-dev.1](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.6.0...v4.7.0-dev.1) (2026-12-09)\n\n### New Features\n\n* Twitch 32.4.0, black ad cover with countdown, Ear condom, and Mor 2.0.13 to 2.1.2's filter and unlock changes ([6d9d626](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/6d9d626fa6febd798dc659ee4dd3eebebf95dd47))",
-  "download_url": "https://github.com/Overhypedcat/overhypedcat-twitch-patches/releases/download/v4.7.0-dev.1/patches-4.7.0-dev.1.mpp",
+  "created_at": "2026-12-09T13:06:06",
+  "description": "## [4.7.0-dev.2](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.7.0-dev.1...v4.7.0-dev.2) (2026-12-09)\n\n### Bug Fixes\n\n* A numbering reset is not taken for a stale poll; neutral words once the ad is past ([76ea6bd](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/76ea6bd921fb5aa2004f4b6f1e8fed163b9221af))\n* A stale poll is told by sequence numbers, the Options line says the stream plays again ([4fc3cfe](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/4fc3cfe92884faf51acf650bd6a0a1f58acfeebe))\n* Ad cover off once the live edge is past the ad, a stale search starts no wait, one break counted once ([59f4d6b](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/59f4d6b1a004afcf40b16b7fc2ca779ff3a0b0bb))",
+  "download_url": "https://github.com/Overhypedcat/overhypedcat-twitch-patches/releases/download/v4.7.0-dev.2/patches-4.7.0-dev.2.mpp",
   "signature_download_url": "",
-  "version": "4.7.0-dev.1"
+  "version": "4.7.0-dev.2"
 }
