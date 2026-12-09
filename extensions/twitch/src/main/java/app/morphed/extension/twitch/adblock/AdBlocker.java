@@ -114,6 +114,9 @@ public final class AdBlocker {
         void onBreakOver();
     }
 
+    /** A playlist this many segments behind the newest handled is a numbering reset, not a slow poll. */
+    static final long STALE_MAX_LAG = 30;
+
     private final BackupStreamFinder backups;
     private final Logger logger;
     private final LongSupplier clock;
@@ -410,8 +413,11 @@ public final class AdBlocker {
         // A newer playlist of this quality was handled while this one searched, and its live edge was past the
         // ad: this one's ads are over already (served cut out, but they start or hold no wait).
         MediaPlaylist.Segment newest = playlist.segments.isEmpty() ? null : playlist.segments.get(playlist.segments.size() - 1);
-        boolean stale = newest != null && newest.sequence < quality.newestSequence && !quality.newestWasAd;
-        if (newest != null && newest.sequence >= quality.newestSequence) {
+        // (far behind: not a slow poll but numbering started over, taken as the newest)
+        long lag = newest == null ? 0 : quality.newestSequence - newest.sequence;
+        boolean reset = lag > STALE_MAX_LAG;
+        boolean stale = newest != null && lag > 0 && !reset && !quality.newestWasAd;
+        if (newest != null && (lag <= 0 || reset)) {
             quality.newestSequence = newest.sequence;
             quality.newestWasAd = newest.isAd();
         }

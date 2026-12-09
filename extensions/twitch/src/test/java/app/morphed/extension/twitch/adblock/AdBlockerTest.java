@@ -1162,4 +1162,12 @@ public class AdBlockerTest {
         blocker.process(NATIVE_1080, Playlists.media("n", 108, "llaa", true)); // (a new ad at the edge)
         assertEquals(2, adLeft.size());
     }
+
+    @Test
+    public void numberingThatStartsOverStillStartsAWait() {
+        for (String type : BackupStreamFinder.PLAYER_TYPES) backupHasAds(type, true);
+        blocker.process(NATIVE_1080, Playlists.media("n", 200, "llll", false));
+        blocker.process(NATIVE_1080, Playlists.media("n", 5, "llaa", true));
+        assertEquals(1, adLeft.size());
+    }
 }

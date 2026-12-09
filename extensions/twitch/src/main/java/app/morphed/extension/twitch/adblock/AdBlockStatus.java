@@ -38,7 +38,7 @@ public final class AdBlockStatus {
     static final String CUTTING = "Waiting for ad-free feed (the ad is cut out)";
     static final String CLIENT_AD = "Stopped an ad the app plays itself";
     static final String BREAK_OVER = "Ad break over";
-    static final String PLAYING_AGAIN = "Ad cut out, the stream plays again";
+    static final String PLAYING_AGAIN = "The ad is past, the stream plays again";
 
     private static final CopyOnWriteArrayList<Listener> LISTENERS = new CopyOnWriteArrayList<>();
     private static volatile Status status = new Status(null, null, null);
