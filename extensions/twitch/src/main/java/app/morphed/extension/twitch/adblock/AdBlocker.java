@@ -106,6 +106,14 @@ public final class AdBlocker {
             onWaiting(adLeftMs);
         }
 
+        /**
+         * Called on every playlist poll whose ad goes to the player as Twitch sent it: no ad-free copy was found, so it
+         * plays (covered black, its sound off). adLeftMs as for {@link #onWaiting(long)}.
+         */
+        default void onAdPlaying(long adLeftMs) {
+            onWaiting(adLeftMs);
+        }
+
         /** In a break, a poll without ad segments: the stream plays again (the break itself ends after two). */
         default void onHoldOver() {
         }
@@ -440,8 +448,10 @@ public final class AdBlocker {
         }
 
         if (playlist.hasAdSegments() && stale && backup == null) {
-            logger.log("A poll that searched outlived a newer one: its ads cut out, no wait started");
-            return stitcher.process(playlist, body, PlaylistStitcher.NATIVE);
+            // (its ads as the newer poll gave them: kept once an ad of this break played, else cut out)
+            boolean played = session.breakAdPlayed();
+            logger.log("A poll that searched outlived a newer one: its ads " + (played ? "kept" : "cut out") + ", no wait started");
+            return stitcher.process(playlist, body, PlaylistStitcher.NATIVE, played);
         }
         if (playlist.hasAdSegments()) {
             quality.swappingAds = true;
@@ -453,17 +463,38 @@ public final class AdBlocker {
                 return stitcher.process(backupPlaylist, backup.playlist, "backup:" + backup.playerType);
             }
             long left = AdMarkers.adLeftMs(playlist, body);
-            logger.log("No ad-free stream" + searchNote + ", cutting the ad out ("
-                    + (left == Long.MIN_VALUE ? "its end not given" : "ends " + Math.round(left / 1000.0)
-                    + " s past the newest segment") + ")");
-            if (newest.isAd()) {
-                breaks.onWaiting(left, othersSearch);
-            } else {
-                // The ad's over at the live edge (its segments still in the window, cut out): the stream moves
-                // again, uncovered; the break itself still ends with the ad segments gone.
-                breaks.onHoldOver();
+            String ends = left == Long.MIN_VALUE ? "its end not given" : "ends " + Math.round(left / 1000.0)
+                    + " s past the newest segment";
+            // No ad-free stream yet, but one is still being looked for: the ad is held back and the player waits on
+            // what it has, for that search only. Once a search came back with nothing, the ad plays, covered black
+            // with its sound off, while the searches go on (as Mor: a stream left standing on a cut-out ad is
+            // reloaded by Twitch's player on the web, into a fresh pre-roll). Never on an empty playlist (at a
+            // pre-roll the player would have nothing at all), and not once an ad of this break has played on any
+            // quality (its segments are the player's already). A player on its own (no copy is looked for for it)
+            // still has its ad cut out.
+            boolean waiting = othersSearch || session.searchRunning();
+            if (!session.breakAdPlayed() && (waiting || session.standalone) && stitcher.canHoldBack(playlist)) {
+                logger.log("No ad-free stream" + searchNote + (waiting ? " yet, holding the ad back while one is looked for ("
+                        : ", cutting the ad out (") + ends + ")");
+                if (newest.isAd()) {
+                    breaks.onWaiting(left, waiting);
+                } else {
+                    // The ad's over at the live edge (its segments still in the window, cut out): the stream moves
+                    // again, uncovered; the break itself still ends with the ad segments gone.
+                    breaks.onHoldOver();
+                }
+                return stitcher.process(playlist, body, PlaylistStitcher.NATIVE);
             }
-            return stitcher.process(playlist, body, PlaylistStitcher.NATIVE);
+            // Nothing ad-free to play in its place: the ad goes to the player as Twitch sent it (the searches go on;
+            // a copy found later takes over, its segments following on after the ad already given).
+            quality.adPlayed = true;
+            logger.log("No ad-free stream" + searchNote + ", the ad plays covered (" + ends + ")");
+            if (newest.isAd()) {
+                breaks.onAdPlaying(left);
+            } else {
+                breaks.onHoldOver(); // (the live edge is past the ad: the cover goes once the picture is too)
+            }
+            return stitcher.process(playlist, body, PlaylistStitcher.NATIVE, true);
         }
 
         // Ad markers can stay in the playlist a while after the ad itself, so the break follows the

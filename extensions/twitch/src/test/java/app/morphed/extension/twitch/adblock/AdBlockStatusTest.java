@@ -153,4 +153,19 @@ public class AdBlockStatusTest {
         assertEquals(AdBlockStatus.PLAYING_AGAIN, AdBlockStatus.status().activity);
         AdBlockStatus.reset();
     }
+
+    @Test
+    public void aBreakWhoseAdPlayedIsNotCountedAsBlocked() {
+        AdBlockStatus.reset();
+        AdBlockStatus.blocking(null); // (held back while a search ran)
+        AdBlockStatus.adPlays(); // (nothing found: the ad played, covered)
+        assertEquals(AdBlockStatus.AD_PLAYS, AdBlockStatus.status().line());
+        AdBlockStatus.blocking("480p"); // (a copy found later)
+        AdBlockStatus.breakOver();
+        assertEquals(0, AdBlockStatus.breaksBlocked());
+        AdBlockStatus.blocking("480p"); // the next break, blocked: counted
+        AdBlockStatus.breakOver();
+        assertEquals(1, AdBlockStatus.breaksBlocked());
+        AdBlockStatus.reset();
+    }
 }

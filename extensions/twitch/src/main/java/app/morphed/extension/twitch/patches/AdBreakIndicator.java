@@ -41,10 +41,13 @@ import app.morphed.extension.twitch.ui.Windows;
  * vertical and the full screen player. It is only shown while a stream plays with sound (feed
  * previews play muted), over that player's own video view, and never anywhere else.
  * <p>
- * While the stream waits on an ad cut out with no ad-free copy to show, the video is covered black instead, with the
- * time to the ad's end and why it waits ({@link AdCountdown}), and the player is muted until the cover goes (a viewer's
- * own mute is kept). The cover lies just over the video, under Twitch's own controls where the player's layout lets
- * it, so they still work; touches go through to them.
+ * While the stream waits on an ad cut out (a search for an ad-free copy still running), or while an ad no copy could
+ * replace plays, the video is covered black instead, with the time to the ad's end and why ({@link AdCountdown}), and
+ * the player is muted until the cover goes (a viewer's own mute is kept). The cover lies on top of the whole player
+ * and takes every touch on it (as Mor: a cover, nothing under it works, not Twitch's controls nor the ad's link);
+ * chat and the rest of the app work on. An ad that plays is counted by the picture (the player plays some seconds
+ * behind the live edge) and covered until the picture is past it; a player found paused under it is played, but a
+ * pause made from outside the app while covered (a headset button) is kept until it plays again.
  */
 final class AdBreakIndicator {
     /** The label goes this long after the last poll that blocked an ad (paused mid-break, it doesn't linger). */
@@ -52,6 +55,9 @@ final class AdBreakIndicator {
     private static final long FLASH_MS = 3_000;
     /** Twitch's player view; its video surface is the one to label. Not obfuscated. */
     private static final String TWITCH_PLAYER_VIEW = "TwitchPlayerView";
+    /** How far behind the live edge the picture is, when the player doesn't say. */
+    static final long FALLBACK_LATENCY_MS = 5_000;
+    static final long MAX_LATENCY_MS = 30_000;
 
     private final Problem.Reporter problems;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -63,6 +69,17 @@ final class AdBreakIndicator {
     private TextView label;
     private FrameLayout cover;
     private TextView coverTime;
+    private TextView coverWhy;
+    /** The cover is over an ad that plays (not one cut out): it goes once the picture is past the ad. */
+    private boolean playedCover;
+    /** Under a played cover: the player was seen playing; and a pause since, made from outside, is kept. */
+    private boolean sawPlaying, outsidePause;
+    private boolean coverOffPending;
+    private final Runnable coverOffLater = () -> safely(() -> {
+        coverOffPending = false;
+        DebugLog.log("Ad cover: the picture is past the ad");
+        hideCover();
+    });
     private final AdCountdown countdown = new AdCountdown();
     private final Runnable tick = this::tickCover;
     /** The player muted for the cover, or null: unmuted when the cover goes (unless the viewer unmuted it). */
@@ -87,7 +104,9 @@ final class AdBreakIndicator {
             return;
         }
         main.post(() -> safely(() -> {
-            hideCover(); // (a copy plays now: the picture moves again)
+            // (a copy plays now: the picture moves again; after an ad that played, once the picture is past it)
+            if (playedCover && cover != null) coverOffAfterPicture();
+            else hideCover();
             showNow("Blocking ads (" + quality + ")", STALE_MS, true);
         }));
     }
@@ -112,6 +131,92 @@ final class AdBreakIndicator {
         }));
     }
 
+    /** An ad plays (no ad-free copy): covered, counted by the picture to the ad's end (adLeftMs past the live edge). */
+    void adPlaying(long adLeftMs) {
+        main.post(() -> safely(() -> {
+            main.removeCallbacks(coverOffLater); // (the next ad of the break: the cover stays)
+            coverOffPending = false;
+            Player watched = watched();
+            long behind = latencyMs(watched);
+            countdown.told(adLeftMs == Long.MIN_VALUE ? Long.MIN_VALUE : adLeftMs + behind,
+                    android.os.SystemClock.elapsedRealtime());
+            if (!playedCover) DebugLog.log("Ad cover: the ad plays (the picture " + behind + " ms behind the live edge)");
+            playedCover = true;
+            if (!showCover()) {
+                hideCover();
+                showNow("No ad-free feed, the ad plays muted", STALE_MS, true); // (no video to cover)
+                return;
+            }
+            keepPlaying(watched);
+        }));
+    }
+
+    /** How far the picture is behind the live edge. */
+    static long latencyMs(Player player) {
+        try {
+            long latency = player == null ? -1 : player.getLiveLatency();
+            if (latency > 0) return Math.min(latency, MAX_LATENCY_MS);
+        } catch (Throwable ignored) {
+            // (a released player: the usual latency)
+        }
+        return FALLBACK_LATENCY_MS;
+    }
+
+    /** What a played cover does with the player in this state. */
+    enum UnderCover { SEEN_PLAYING, PLAY, KEEP_PAUSED, NOTHING }
+
+    /**
+     * Playing: seen so (a pause from now on is from outside). Paused (idle or ready) before it was seen playing: played,
+     * so the ad goes on; paused after: kept, the viewer's own. Anything else (ended): left alone.
+     */
+    static UnderCover underCover(Player.State state, boolean sawPlaying, boolean outsidePause) {
+        if (state == Player.State.PLAYING || state == Player.State.BUFFERING) return UnderCover.SEEN_PLAYING;
+        if (state != Player.State.IDLE && state != Player.State.READY) return UnderCover.NOTHING;
+        return sawPlaying || outsidePause ? UnderCover.KEEP_PAUSED : UnderCover.PLAY;
+    }
+
+    /**
+     * Under a played cover the count goes by the picture: a player found paused is played (muted). A pause after it
+     * was seen playing is the viewer's from outside the app (touches don't reach the player): kept, until it plays.
+     */
+    private void keepPlaying(Player player) {
+        if (player == null) return;
+        try {
+            switch (underCover(player.getState(), sawPlaying, outsidePause)) {
+                case SEEN_PLAYING:
+                    sawPlaying = true;
+                    outsidePause = false;
+                    break;
+                case KEEP_PAUSED:
+                    if (!outsidePause) DebugLog.log("Ad cover: paused from outside the app, left paused");
+                    outsidePause = true;
+                    break;
+                case PLAY:
+                    player.play();
+                    sawPlaying = true;
+                    DebugLog.log("Ad cover: the player was paused under it, played (its sound off)");
+                    break;
+                default:
+                    break;
+            }
+        } catch (Throwable t) {
+            DebugLog.log("Ad cover: the player couldn't be played (" + t + ")");
+        }
+    }
+
+    /** The cover off once the picture has caught up with the live edge (it plays that far behind). */
+    private void coverOffAfterPicture() {
+        if (cover == null) {
+            hideCover();
+            return;
+        }
+        if (coverOffPending) return;
+        coverOffPending = true;
+        long behind = latencyMs(watched());
+        main.postDelayed(coverOffLater, behind);
+        DebugLog.log("Ad cover: off in " + behind + " ms, when the picture is past the ad");
+    }
+
     /**
      * Shows {@code text} briefly, for blocks that are over at once (a refused ad). {@code onShown}
      * runs (main thread) only if the user got to see it, as a label or a toast.
@@ -130,6 +235,10 @@ final class AdBreakIndicator {
     /** The stream plays again inside the break: the cover off (the break's state goes on). */
     void holdOver() {
         main.post(() -> safely(() -> {
+            if (playedCover && cover != null) {
+                coverOffAfterPicture(); // (the live edge is past the ad; the picture follows some seconds behind)
+                return;
+            }
             if (cover != null) DebugLog.log("Ad cover: the stream plays again");
             hideCover();
         }));
@@ -146,6 +255,11 @@ final class AdBreakIndicator {
     void hide() {
         main.post(() -> safely(() -> {
             toasts.breakOver();
+            if (playedCover && cover != null) {
+                hideLabel();
+                coverOffAfterPicture();
+                return;
+            }
             hideNow();
         }));
     }
@@ -195,13 +309,20 @@ final class AdBreakIndicator {
         if (cover == null || video.get() != surface || !cover.isAttachedToWindow()) {
             removeCover(); // (moved to another video view: the count and the mute go on)
             if (!placeCover(surface)) return false;
+            sawPlaying = false; // (a new cover: the player is looked at afresh)
+            outsidePause = false;
             video = new WeakReference<>(surface);
             surface.addOnLayoutChangeListener(follow);
             cover.announceForAccessibility(countdown.text(android.os.SystemClock.elapsedRealtime()) + ". " + AdCountdown.WHY);
             DebugLog.log("Ad cover shown over " + surface.getClass().getSimpleName() + " " + describe(surface)
-                    + " (" + (cover.getParent() == surface.getParent() ? "under the player's controls" : "on the window") + ")");
+                    + " (on top of the player, taking its touches)");
         }
-        if (cover.getParent() != surface.getParent()) placeOver((ViewGroup) cover.getParent(), cover, surface);
+        ViewGroup host = (ViewGroup) cover.getParent();
+        placeOver(host, cover, surface);
+        // (on top of whatever came onto the window since; bringToFront relayouts it, so only then)
+        if (host.getChildAt(host.getChildCount() - 1) != cover) cover.bringToFront();
+        String why = playedCover ? AdCountdown.PLAYS_WHY : AdCountdown.WHY;
+        if (!why.contentEquals(coverWhy.getText())) coverWhy.setText(why);
         if (muted == null) {
             try {
                 if (!watched.isMuted()) {
@@ -220,17 +341,10 @@ final class AdBreakIndicator {
         return true;
     }
 
-    /** The cover put in place: right over the video in its own frame (under the controls), else on the window. */
+    /** The cover put in place: on the window, over the video and Twitch's controls on it. */
     private boolean placeCover(View surface) {
         Context context = surface.getContext();
         cover = createCover(context);
-        ViewParent parent = surface.getParent();
-        if (parent instanceof FrameLayout && surface.getLayoutParams() instanceof FrameLayout.LayoutParams) {
-            FrameLayout frame = (FrameLayout) parent;
-            frame.addView(cover, frame.indexOfChild(surface) + 1,
-                    new FrameLayout.LayoutParams((FrameLayout.LayoutParams) surface.getLayoutParams()));
-            return true;
-        }
         ViewGroup host = hostFor(surface);
         if (host == null) {
             cover = null;
@@ -273,9 +387,10 @@ final class AdBreakIndicator {
     private FrameLayout createCover(Context context) {
         FrameLayout frame = new FrameLayout(context);
         frame.setBackgroundColor(Color.BLACK);
-        // (touches go through: to Twitch's controls over it, or to the player under it, as without the cover)
-        frame.setClickable(false);
+        // (a cover: every touch on the player stops here, taps, scrolls and its controls alike)
+        frame.setClickable(true);
         frame.setFocusable(false);
+        frame.setOnTouchListener((view, event) -> true);
         android.widget.LinearLayout column = new android.widget.LinearLayout(context);
         column.setOrientation(android.widget.LinearLayout.VERTICAL);
         column.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -287,10 +402,11 @@ final class AdBreakIndicator {
         coverTime.setGravity(Gravity.CENTER);
         coverTime.setSingleLine(true);
         TextView why = new TextView(context);
+        coverWhy = why;
         why.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         why.setTextColor(0xB3FFFFFF);
         why.setGravity(Gravity.CENTER);
-        why.setText(AdCountdown.WHY);
+        why.setText(playedCover ? AdCountdown.PLAYS_WHY : AdCountdown.WHY);
         why.setPadding(0, dp(context, 6), 0, 0);
         column.addView(coverTime, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -304,6 +420,11 @@ final class AdBreakIndicator {
     /** The cover off, the count forgotten, and the sound back if the cover turned it off. */
     private void hideCover() {
         countdown.clear();
+        main.removeCallbacks(coverOffLater);
+        coverOffPending = false;
+        playedCover = false;
+        sawPlaying = false;
+        outsidePause = false;
         removeCover();
         Player player = muted;
         muted = null;
@@ -326,6 +447,7 @@ final class AdBreakIndicator {
             if (cover.getParent() instanceof ViewGroup) ((ViewGroup) cover.getParent()).removeView(cover);
             cover = null;
             coverTime = null;
+            coverWhy = null;
             if (label == null) {
                 View surface = video.get();
                 if (surface != null) surface.removeOnLayoutChangeListener(follow);

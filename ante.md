@@ -161,7 +161,7 @@ Patches for the Twitch Android app, applied with Morphe. They block the ads Twit
 - kind: page (one page, screen or window of a frontend)
 - in: P2 [Patched Twitch app]
 - does: Views added into the React Native and native player controls, following them on every frame
-- shows: Ad label ("Blocking ads (480p)", "Ad blocked"), a black cover over the video while an ad is cut out with no ad-free copy ("Ad ends in 1:23" and why; the sound muted, the controls still working; off as soon as the newest segment is past the ad), "Waiting for ad-free feed" while another search for a copy still runs, song pill beside the viewer count ("Listening", "Removing song", "Retrying 6 s" or the problem), padlock in full screen
+- shows: Ad label ("Blocking ads (480p)", "Ad blocked"), a black cover over the whole player while an ad with no ad-free copy plays ("Ad ends in 1:23", counted by the picture, and why; the sound muted; every touch on the player taken, chat still working; off once the picture is past the ad), "Waiting for ad-free feed" while a search for a copy still runs and the ad is held back, song pill beside the viewer count ("Listening", "Removing song", "Retrying 6 s" or the problem), padlock in full screen
 - actions: Lock the screen with the padlock; tap three times to unlock
 
 ### P20: Player HTTP hook
@@ -176,7 +176,7 @@ Patches for the Twitch Android app, applied with Morphe. They block the ads Twit
 ### P21: Ad blocker
 - kind: module (a piece of code with one job inside a frontend or backend: a component, library or service class)
 - in: P3 [Extension]
-- does: Replaces playlists with stitched ads by the same stream requested as another player type without the ad (asked as Twitch's Android app with the viewer's login (again logged out when Twitch refuses it), as its iOS app, as the website, and three Android types logged out; their playlist lists asked 4 s after a stream starts playing and after each break, ahead of its breaks), with continuous segment numbering; cuts the ad segments out when every player type has it, and the player waits under the black cover while the search goes on every 4 s (its countdown from the DATERANGE duration and POD-FILLED-DURATION; a new count under 3 s shorter or 1 s longer than the running one is ignored); among equal backup qualities, the player's own codec first; an unlocked stream's copies asked for through the VPN tunnel; the cover comes off as soon as the newest segment is past the ad; a poll older than the newest seen (told by segment sequence numbers; a jump back of more than 30 taken as a new numbering, not as old) changes nothing; counts the breaks blocked, each break once (Twitch's client-side ad declined within 60 s of the last counts with it)
+- does: Replaces playlists with stitched ads by the same stream requested as another player type without the ad (asked as Twitch's Android app with the viewer's login (again logged out when Twitch refuses it), as its iOS app, as the website, and three Android types logged out; their playlist lists asked 4 s after a stream starts playing and after each break, ahead of its breaks), with continuous segment numbering; holds the ad back only while a search (at most 8 s) still runs; once a search finds every player type with the ad, gives the ad to the player as Twitch sent it, under the black cover with the sound off, while the search goes on every 4 s (a copy found later takes over after the ad already given; once an ad of a break played on any quality, none is held back; a break whose ad played is not counted; never a player restart at a break's end; its countdown from the DATERANGE duration and POD-FILLED-DURATION; a new count under 3 s shorter or 1 s longer than the running one is ignored); among equal backup qualities, the player's own codec first; an unlocked stream's copies asked for through the VPN tunnel; the cover comes off once the picture is past the ad (the player's live latency after the newest segment passes it); a player paused under it is played, a pause from outside the app kept; a poll older than the newest seen (told by segment sequence numbers; a jump back of more than 30 taken as a new numbering, not as old) changes nothing; counts the breaks blocked, each break once (Twitch's client-side ad declined within 60 s of the last counts with it)
 - trigger: Every live media playlist
 - result: An ad-free playlist, or Twitch's own when it has no ad; a problem code when it can't (E1 to E4)
 - tech.language: Java (adblock/, hls/)
@@ -304,7 +304,7 @@ Patches for the Twitch Android app, applied with Morphe. They block the ads Twit
   - "yes" -> S7
   - "no" -> S8
 - S7 end by P28 [Player UI]: The ad-free playlist is stitched in with continuous numbering; the label says "Blocking ads (480p)"
-- S8 end by P28 [Player UI]: The ad segments are cut out and the video is covered in black with "Ad ends in 1:23" counting down; the line under the switch shows E2
+- S8 end by P28 [Player UI]: The ad plays under a black cover with "Ad ends in 1:23" counting down and its sound off; the line under the switch says the ad plays covered
 
 ### F2: Remove a song
 - S9 step by P15 [Player Options: Patches]: Viewer switches Song removal on for the channel

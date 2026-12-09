@@ -29,6 +29,8 @@ final class StreamSession {
         /** The newest segment's number of the newest playlist handled (-1: none yet), and whether it was an ad. */
         long newestSequence = -1;
         boolean newestWasAd;
+        /** An ad of this break went to the player (nothing ad-free in its place): its segments are the player's. */
+        boolean adPlayed;
     }
 
     /** How long a quality can go without a poll before it counts as left. */
@@ -175,7 +177,23 @@ final class StreamSession {
     }
 
     /** @param polledKey the quality being polled now: its stitcher hands back to Twitch's playlist itself */
+    /** An ad of this break played on any quality: none is held back (a quality switched to mid-break would freeze). */
+    boolean breakAdPlayed() {
+        for (QualityState state : qualities.values()) {
+            if (state.adPlayed) return true;
+        }
+        return false;
+    }
+
+    /** A search for an ad-free copy still runs (it outlived the poll that started it). */
+    boolean searchRunning() {
+        synchronized (searchLock) {
+            return pendingSearch != null && !pendingSearch.isDone();
+        }
+    }
+
     private void resetAfterBreak(String polledKey, long now) {
+        for (QualityState state : qualities.values()) state.adPlayed = false; // (the next break starts afresh)
         // No quality is in a break any more: the next one starts with a fresh search, and searches
         // still running from this break drop their results.
         breakGeneration.incrementAndGet();

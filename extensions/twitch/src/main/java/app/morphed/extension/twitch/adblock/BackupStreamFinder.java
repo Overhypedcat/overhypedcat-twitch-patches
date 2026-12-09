@@ -261,7 +261,7 @@ public final class BackupStreamFinder {
                     : "serving " + provisional.playerType + " " + provisional.resolution + " meanwhile"));
             return provisional;
         } catch (ExecutionException e) {
-            // The search itself crashed: the ad is cut out instead, and the user is told.
+            // The search itself crashed: the ad plays covered instead, and the user is told.
             logger.log("Backup search failed: " + e.getCause());
             problems.report(Problem.PROCESSING_FAILED, "backup search: " + e.getCause());
             return null;

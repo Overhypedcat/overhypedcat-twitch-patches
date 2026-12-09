@@ -1,8 +1,8 @@
 package app.morphed.extension.twitch.adblock;
 
 /**
- * The count shown on the black cover while the stream waits on an ad cut out with no ad-free copy: the time to the
- * ad's end, by the clock (the picture stands still meanwhile, so its position says nothing). Each poll tells how much
+ * The count shown on the black cover while the stream waits on an ad cut out, or while an ad no copy could replace
+ * plays: the time to the ad's end, by the clock (a played ad's told end already takes in how far behind the picture is). Each poll tells how much
  * ad is left; a new count within a segment or so of the running one is the playlist's own unevenness, not news, and
  * the running one goes on so the time counts down evenly; a real change (a break's next ad) is taken. A longer one is
  * taken sooner: the count mustn't end before the ad.
@@ -13,6 +13,9 @@ public final class AdCountdown {
     static final long LONGER_MS = 1_000;
     public static final String WHY = "Twitch put an ad into the stream here. Twitch Morphed cut it out, but Twitch "
             + "has no ad-free copy of the stream to show in its place right now, so the stream waits until the ad is over.";
+    /** Why, while an ad no copy could replace plays under the cover. */
+    public static final String PLAYS_WHY = "Twitch put an ad into the stream here and has no ad-free copy of the stream "
+            + "to show in its place, so the ad plays under this cover with its sound off until it is over.";
 
     private static final long NONE = Long.MIN_VALUE;
     private long endsAt = NONE; // (clock ms) when the ad ends, or NONE: not told

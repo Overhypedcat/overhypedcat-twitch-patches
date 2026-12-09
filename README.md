@@ -9,9 +9,9 @@ lock and a few player options.
 - **Ad blocker.** Live streams play without the ads Twitch stitches into them, and the main page shows no banner
   or feed ads. While an ad is being skipped, a small label on the video says so ("Blocking ads (480p)" while the
   stream comes from an ad-free source, "Ad blocked" when an ad the app plays itself is stopped). When no ad-free
-  source exists, the video turns black with "Ad ends in 1:23" counting down and a line saying why, and its sound is
-  muted until the stream comes back; the player's controls still work. The Options count the ad breaks blocked since
-  install.
+  source exists, the ad plays under a black cover with "Ad ends in 1:23" counting down and a line saying why, its
+  sound muted, until the picture is past the ad; the cover takes every touch on the player (chat and the rest of the
+  app keep working). The Options count the ad breaks blocked since install (a break whose ad played is not counted).
 - **Song removal.** Switched on per channel, it takes recorded songs out of the stream's sound while the
   streamer's voice and the game stay. A pill beside the viewer count shows what it is doing ("Listening",
   "Removing song", "Retrying 6 s") or what went wrong. Songs heard before are recognised again without a new
@@ -72,8 +72,12 @@ video player is Amazon IVS, whose classes the extension compiles against through
 
 - **Ad blocker.** The IVS player's HTTP client is wrapped, so every HLS playlist passes through the extension.
   Playlists with stitched ads are replaced with the same stream requested as another player type that has no ad,
-  stitched together with continuous segment numbering; if every player type has the ad, its segments are cut out and
-  the player waits while the search goes on every 4 s. The black cover's countdown is read from the break's
+  stitched together with continuous segment numbering. While a search (at most 8 s) still runs, the ad is held back
+  and the player waits on what it has; once a search finds every player type with the ad, the ad goes to the player
+  as Twitch sent it, under the black cover with the sound off, while the search goes on every 4 s (a copy found later
+  takes over after the ad already played; once an ad of a break played, no quality holds one back). A player paused
+  under the cover is played, but a pause from outside the app (a headset button) is kept. The player is never
+  restarted at a break's end. The black cover's countdown is read from the break's
   DATERANGE duration and its POD-FILLED-DURATION; a new count less than 3 s shorter or 1 s longer than the running
   one is ignored, so the number doesn't jump. Among equal backup qualities, one in the player's own codec (H.264,
   HEVC, AV1) is preferred. The other player types are asked as Twitch's Android app
@@ -128,7 +132,7 @@ To build from a clone: JDK 21, the Android SDK, and `GITHUB_ACTOR`/`GITHUB_TOKEN
   | Code | Meaning |
   | --- | --- |
   | E1 | Ad markers the ad blocker does not know: ads may play (needs an update) |
-  | E2 | No ad-free stream could be requested (Twitch refused or the network failed): ads are cut out instead |
+  | E2 | No ad-free stream could be requested (Twitch refused or the network failed): ads play under a black cover instead |
   | E3 | Playlist processing failed: ads may play |
   | E4 | A live playlist address the ad blocker does not know: ads may play (needs an update) |
   | E5 | The app's own ad check changed: those ads may play (needs an update) |
