@@ -16,6 +16,13 @@ final class EarCondom {
     static final double ATTACK_S = 0.0015; // time constants
     static final double HOLD_S = 0.1;
     static final double RELEASE_S = 0.2;
+    static final double REPORT_S = 0.05; // how often the loudest level is told (the Options' graph)
+    static final double FLOOR_DB = -90; // silence, as told
+
+    /** Told every REPORT_S: the loudest level heard in that time, dB of full scale. */
+    interface Report {
+        void level(double db);
+    }
     private static final double NEAR = Math.pow(10, 1 / 20.0); // a gain within 1 dB of the one held keeps it held
 
     final int window;
@@ -32,6 +39,9 @@ final class EarCondom {
     private double target = 1;
     double gain = 1;
     private double limitPower;
+    private final int reportEvery;
+    private int reportCount;
+    private double loudest; // the most power in a window since the last report
 
     EarCondom(int rate, int limitDb) {
         window = Math.max(2, (int) Math.round(WINDOW_S * rate));
@@ -41,6 +51,7 @@ final class EarCondom {
         attack = 1 - Math.exp(-1 / (ATTACK_S * rate));
         release = 1 - Math.exp(-1 / (RELEASE_S * rate));
         holdFor = (int) Math.round(HOLD_S * rate);
+        reportEvery = (int) Math.round(REPORT_S * rate);
         setLimit(limitDb);
     }
 
@@ -53,6 +64,11 @@ final class EarCondom {
      * held back (the gain eases back to 1, so switching it off mid-loudness doesn't jump).
      */
     void process(float[] left, float[] right, int frames, float volume, boolean on) {
+        process(left, right, frames, volume, on, null);
+    }
+
+    /** As above; report (or null) is told the loudest level every REPORT_S. */
+    void process(float[] left, float[] right, int frames, float volume, boolean on, Report report) {
         double heard = (double) volume * volume;
         for (int i = 0; i < frames; i++) {
             float l = left[i], r = right[i];
@@ -61,6 +77,12 @@ final class EarCondom {
             powers[at] = power;
             at = (at + 1) % window;
             double mean = Math.max(0, sum / window); // (rounding can leave a hair below 0 after silence)
+            if (mean > loudest) loudest = mean;
+            if (++reportCount >= reportEvery) {
+                reportCount = 0;
+                if (report != null) report.level(db(loudest));
+                loudest = 0;
+            }
             double want = on && mean > limitPower ? Math.sqrt(limitPower / mean) : 1;
             if (want <= target) {
                 target = want;
@@ -80,5 +102,9 @@ final class EarCondom {
             left[i] = (float) (outL * gain);
             right[i] = (float) (outR * gain);
         }
+    }
+
+    static double db(double power) {
+        return power > 0 ? Math.max(FLOOR_DB, 10 * Math.log10(power)) : FLOOR_DB;
     }
 }

@@ -387,16 +387,24 @@ public final class PlayerOptionsSection {
         });
         limitLine.addView(limit, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         limitLine.addView(limitText);
+        // Its graph above the slider: the loudness of the last seconds, the limit across it.
+        LinearLayout condomBlock = new LinearLayout(activity);
+        condomBlock.setOrientation(LinearLayout.VERTICAL);
+        app.morphed.extension.twitch.ui.EarCondomGraph graph = new app.morphed.extension.twitch.ui.EarCondomGraph(activity, theme);
+        LinearLayout.LayoutParams graphArea = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, theme.dp(72));
+        graphArea.setMargins(side, 0, side, theme.dp(4));
+        condomBlock.addView(graph, graphArea);
+        condomBlock.addView(limitLine);
         TextView condomStatus = status(activity, theme); // (only when it can't work on this stream's sound)
         condomStatus.setMaxLines(Integer.MAX_VALUE);
         condomStatus.setEllipsize(null);
         if (Included.songRemoval()) {
             section.addView(row(activity, theme, side, "Ear condom", PatchSettings.EAR_CONDOM, condomStatus, rowLook));
-            section.addView(limitLine);
+            section.addView(condomBlock);
         }
         Runnable showCondom = () -> {
             boolean on = PatchSettings.earCondom();
-            limitLine.setVisibility(on ? View.VISIBLE : View.GONE);
+            condomBlock.setVisibility(on ? View.VISIBLE : View.GONE);
             show(condomStatus, on ? SongRemoval.earCondomProblem() : null, true, theme);
         };
         showCondom.run();

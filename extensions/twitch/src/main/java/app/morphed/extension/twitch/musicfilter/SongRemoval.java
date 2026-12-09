@@ -192,7 +192,9 @@ public final class SongRemoval {
                 condomDb = db;
                 condom.setLimit(db);
             }
-            condom.process(left, right, frames, volume, PatchSettings.earCondom());
+            boolean on = PatchSettings.earCondom();
+            // (the graph's levels: only while it's on, the graph shows only then)
+            condom.process(left, right, frames, volume, on, on ? EarCondomLevels.REPORT : null);
         }
 
         Renderer(int rate, int channels) {

@@ -71,4 +71,34 @@ public class EarCondomTest {
         outDb(condom, 0.01, 1.5, 1f, true);
         assertEquals(1.0, condom.gain, 0.01);
     }
+
+    @Test
+    public void itTellsTheLoudestLevelTwentyTimesASecond() {
+        EarCondom condom = new EarCondom(RATE, -20);
+        java.util.List<Double> told = new java.util.ArrayList<>();
+        float[] l = new float[RATE], r = new float[RATE];
+        for (int i = 0; i < RATE; i++) l[i] = r[i] = (float) (0.5 * Math.sin(2 * Math.PI * 440 * i / RATE));
+        condom.process(l, r, RATE, 1f, true, told::add);
+        assertEquals(20, told.size());
+        // a sine of 0.5 is -9 dB RMS (its loudest window about that)
+        assertEquals(-9, told.get(10), 0.5);
+        java.util.List<Double> silence = new java.util.ArrayList<>();
+        new EarCondom(RATE, -20).process(new float[2400], new float[2400], 2400, 1f, true, silence::add);
+        assertEquals(EarCondom.FLOOR_DB, silence.get(0), 0);
+    }
+
+    @Test
+    public void theGraphKeepsTheNewestLevelsInOrder() {
+        EarCondomLevels.clear();
+        for (int i = 0; i < EarCondomLevels.KEPT + 5; i++) EarCondomLevels.add(i, -i);
+        long[] t = new long[EarCondomLevels.KEPT];
+        double[] db = new double[EarCondomLevels.KEPT];
+        int n = EarCondomLevels.since(EarCondomLevels.KEPT, t, db);
+        assertEquals(5, n);
+        assertEquals(EarCondomLevels.KEPT, t[0]);
+        assertEquals(-(EarCondomLevels.KEPT + 4), db[4], 0);
+        assertEquals(EarCondomLevels.KEPT, EarCondomLevels.since(0, t, db)); // (the oldest five gone)
+        assertEquals(5, t[0]);
+        EarCondomLevels.clear();
+    }
 }
