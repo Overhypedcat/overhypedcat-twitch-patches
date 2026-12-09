@@ -1136,4 +1136,17 @@ public class AdBlockerTest {
         assertEquals(java.util.Arrays.asList("blocking null", "over"), notices);
         assertEquals("from the first clean poll on", 2, holdsOver);
     }
+
+    @Test
+    public void theCoverGoesOnceTheLiveEdgeIsPastTheAdWhileItsSegmentsLinger() {
+        for (String type : BackupStreamFinder.PLAYER_TYPES) backupHasAds(type, true);
+        blocker.process(NATIVE_1080, Playlists.media("n", 100, "llll", false));
+        blocker.process(NATIVE_1080, Playlists.media("n", 102, "llaa", true));
+        assertEquals(1, adLeft.size());
+        blocker.process(NATIVE_1080, Playlists.media("n", 104, "aall", true));
+        assertEquals("no new wait", 1, adLeft.size());
+        assertEquals(1, holdsOver);
+        assertEquals("the break goes on while its segments are in the window",
+                Collections.singletonList("blocking null"), notices);
+    }
 }

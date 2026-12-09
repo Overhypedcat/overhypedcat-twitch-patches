@@ -53,6 +53,8 @@ public final class AdBlockStatus {
     private static long blocked = -1; // ad breaks blocked since install (-1: not read yet)
     private static long unsaved; // counted before the saved count could be read: added to it once read
     private static long clientCountedAt = Long.MIN_VALUE / 2;
+    private static boolean breakOn; // a stitched break being blocked now (counted when it ends)
+    private static boolean breakCounted; // it was counted already: as the app's own ad, just before it
     /** Ads the app plays itself, refused within this of the last one counted: the same break (its retries). */
     static final long CLIENT_SAME_BREAK_MS = 60_000;
     /** The time in ms (a test sets its own). */
@@ -117,11 +119,20 @@ public final class AdBlockStatus {
 
     /** A stream to watch was opened: nothing blocked in it yet, no problem of its own yet. */
     public static void watching() {
+        synchronized (AdBlockStatus.class) {
+            breakOn = false; // (a break left unfinished on the stream before: not this one's)
+        }
         publish(new Status(WATCHING, null, null));
     }
 
     /** An ad in the stream is being blocked: replaced by an ad-free stream at this quality, or cut out (null). */
     public static void blocking(String quality) {
+        synchronized (AdBlockStatus.class) {
+            if (!breakOn) { // (the same break as an app's own ad just counted: one break, counted once)
+                breakOn = true;
+                breakCounted = clock.getAsLong() - clientCountedAt < CLIENT_SAME_BREAK_MS;
+            }
+        }
         String activity = quality == null ? CUTTING : "Blocking an ad, " + quality + " meanwhile";
         Status now = status;
         if (activity.equals(now.activity)) return; // (every poll of the break says it again)
@@ -129,15 +140,18 @@ public final class AdBlockStatus {
     }
 
     public static void breakOver() {
-        countBreak();
+        synchronized (AdBlockStatus.class) {
+            breakOn = false;
+            if (!breakCounted) countBreak();
+            breakCounted = false;
+        }
         Status now = status;
         publish(new Status(BREAK_OVER, now.problem, now.problemDetail));
     }
 
     /** Whether a stitched break is being blocked now (it is counted when it ends). */
-    private static boolean inBreak() {
-        String activity = status.activity;
-        return activity != null && (activity.equals(CUTTING) || activity.startsWith("Blocking an ad"));
+    private static synchronized boolean inBreak() {
+        return breakOn;
     }
 
     /** An ad the app plays itself was stopped. */
@@ -168,6 +182,8 @@ public final class AdBlockStatus {
         blocked = -1;
         unsaved = 0;
         clientCountedAt = Long.MIN_VALUE / 2;
+        breakOn = false;
+        breakCounted = false;
     }
 
     private static void publish(Status next) {

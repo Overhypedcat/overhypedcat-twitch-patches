@@ -45,7 +45,7 @@ public final class PlayerRefresher {
         Player ready = null;
         for (Player player : players()) {
             try {
-                if (player.isMuted()) continue;
+                if (player.isMuted() && player != AdBreakIndicator.coverMuted()) continue; // (the cover's mute: shown)
                 Player.State state = player.getState();
                 if (state == Player.State.PLAYING || state == Player.State.BUFFERING) return player;
                 if (state == Player.State.READY && ready == null) ready = player;

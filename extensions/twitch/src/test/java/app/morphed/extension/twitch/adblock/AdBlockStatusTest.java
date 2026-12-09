@@ -126,4 +126,22 @@ public class AdBlockStatusTest {
         AdBlockStatus.clock = () -> System.nanoTime() / 1_000_000;
         AdBlockStatus.reset();
     }
+
+    @Test
+    public void anAppsOwnAdFollowedByItsStitchedBreakIsOneBreak() {
+        AdBlockStatus.reset();
+        long[] clock = {0};
+        AdBlockStatus.clock = () -> clock[0];
+        AdBlockStatus.clientAdBlocked();
+        clock[0] = 5_000;
+        AdBlockStatus.blocking(null);
+        AdBlockStatus.breakOver();
+        assertEquals(1, AdBlockStatus.breaksBlocked());
+        clock[0] = 10 * AdBlockStatus.CLIENT_SAME_BREAK_MS; // a later break of its own
+        AdBlockStatus.blocking("480p");
+        AdBlockStatus.breakOver();
+        assertEquals(2, AdBlockStatus.breaksBlocked());
+        AdBlockStatus.clock = () -> System.nanoTime() / 1_000_000;
+        AdBlockStatus.reset();
+    }
 }

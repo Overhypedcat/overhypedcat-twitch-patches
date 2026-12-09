@@ -364,6 +364,7 @@ public final class AdBlocker {
         // The search can take seconds, so it runs without the session lock: a retry of a timed out
         // request must not queue up behind it. One search per stream at a time; a poll arriving
         // during one cuts the ad out instead of starting another.
+        long pollStart = clock.getAsLong(); // (a poll handled after this one began makes this one's ads stale)
         BackupStreamFinder.Result backup = null;
         String searchNote = "";
         boolean othersSearch = false; // (another poll's search runs: its copy may yet come)
@@ -392,7 +393,7 @@ public final class AdBlocker {
         synchronized (session) {
             long waited = clock.getAsLong() - waitStart;
             if (waited > 100 && logger.detailed()) logger.log("Waited " + waited + "ms for " + session.channel + " (another playlist was being handled)");
-            String output = handleMediaPlaylist(session, url, body, playlist, backup, searchNote, othersSearch);
+            String output = handleMediaPlaylist(session, url, body, playlist, backup, searchNote, othersSearch, pollStart);
             if (logger.detailed() && output != null) logger.log("Served " + session.channel + ": " + servedSummary(MediaPlaylist.parse(output, url)));
             return output;
         }
@@ -400,13 +401,17 @@ public final class AdBlocker {
 
     /** Called with the session locked. */
     private String handleMediaPlaylist(StreamSession session, String url, String body, MediaPlaylist playlist,
-                                       BackupStreamFinder.Result backup, String searchNote, boolean othersSearch) {
+                                       BackupStreamFinder.Result backup, String searchNote, boolean othersSearch,
+                                       long pollStart) {
         // A playlist of another player (not the stream on screen) is blocked without a label.
         BreakListener breaks = session.quiet ? BreakListener.NONE : this.breaks;
         session.lastSeen = clock.getAsLong();
         session.lastVariantUrl = session.variantUrlFor(url);
         PlaylistStitcher stitcher = session.stitcherFor(url);
         StreamSession.QualityState quality = session.qualityFor(url);
+        // Another poll of this quality was handled while this one searched: its playlist is newer, this one's
+        // ads may be over already (served as they are, but they start or hold no wait).
+        boolean stale = quality.lastPoll > pollStart;
         quality.lastPoll = session.lastSeen;
         if (logger.detailed()) logger.log(pollSummary(session, url, playlist, quality));
 
@@ -425,6 +430,10 @@ public final class AdBlocker {
             logger.log("Ad markers on " + session.channel + (playlist.hasAdSegments() ? " (stitched ad)" : " (markers only)"));
         }
 
+        if (playlist.hasAdSegments() && stale && backup == null) {
+            logger.log("A poll that searched outlived a newer one: its ads cut out, no wait started");
+            return stitcher.process(playlist, body, PlaylistStitcher.NATIVE);
+        }
         if (playlist.hasAdSegments()) {
             quality.swappingAds = true;
             quality.cleanPolls = 0;
@@ -438,7 +447,14 @@ public final class AdBlocker {
             logger.log("No ad-free stream" + searchNote + ", cutting the ad out ("
                     + (left == Long.MIN_VALUE ? "its end not given" : "ends " + Math.round(left / 1000.0)
                     + " s past the newest segment") + ")");
-            breaks.onWaiting(left, othersSearch);
+            MediaPlaylist.Segment newest = playlist.segments.get(playlist.segments.size() - 1);
+            if (newest.isAd()) {
+                breaks.onWaiting(left, othersSearch);
+            } else {
+                // The ad's over at the live edge (its segments still in the window, cut out): the stream moves
+                // again, uncovered; the break itself still ends with the ad segments gone.
+                breaks.onHoldOver();
+            }
             return stitcher.process(playlist, body, PlaylistStitcher.NATIVE);
         }
 

@@ -240,6 +240,7 @@ public final class SongRemoval {
         Renderer state = null;
         try {
             state = state(renderer);
+            if (state != null) condomFormat(renderer, state);
             if (state == null || !state.usable) return buffer;
             synchronized (state) {
                 if (state.failed) return delayed(state, buffer, size, volume(renderer));
@@ -292,11 +293,6 @@ public final class SongRemoval {
             RENDERERS.put(renderer, state);
             DebugLog.log("Song removal: audio " + state.rate + " Hz, " + state.channels + " channels"
                     + (state.usable ? "" : " (not filtered)"));
-            String condom = condomProblemFor(state.rate, state.channels, state.usable);
-            if (!java.util.Objects.equals(condom, condomProblem)) {
-                condomProblem = condom;
-                publish(status); // (the Options' Ear condom line says it, or stops saying it)
-            }
             if (state.usable) {
                 soundProblem = null; // a new player whose sound can be filtered: what was wrong is over
             } else {
@@ -786,6 +782,15 @@ public final class SongRemoval {
     }
 
     private static volatile String condomProblem;
+
+    /** The Ear condom's line follows the player heard (not a muted preview's format). */
+    private static void condomFormat(Object renderer, Renderer state) {
+        if (volume(renderer) <= 0.001f) return;
+        String condom = condomProblemFor(state.rate, state.channels, state.usable);
+        if (java.util.Objects.equals(condom, condomProblem)) return;
+        condomProblem = condom;
+        publish(status); // (the Options' Ear condom line says it, or stops saying it)
+    }
 
     /** Why the Ear condom can't work on the newest player's sound, or null. */
     public static String earCondomProblem() {

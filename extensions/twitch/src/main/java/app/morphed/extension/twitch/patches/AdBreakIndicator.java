@@ -100,7 +100,10 @@ final class AdBreakIndicator {
     /** searching: another search for a copy still runs; a cover already up goes on, none is put up yet. */
     void waiting(long adLeftMs, boolean searching) {
         main.post(() -> safely(() -> {
-            if (searching && cover == null) return;
+            if (searching && cover == null) { // (a copy may come with that search: the label, not the cover)
+                showNow("Waiting for ad-free feed", STALE_MS, true);
+                return;
+            }
             countdown.told(adLeftMs, android.os.SystemClock.elapsedRealtime());
             if (!showCover()) {
                 hideCover();
