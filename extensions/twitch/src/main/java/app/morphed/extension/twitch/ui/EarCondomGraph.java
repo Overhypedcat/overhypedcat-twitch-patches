@@ -31,6 +31,7 @@ public final class EarCondomGraph extends View {
     private final Path panelShape = new Path();
     private final android.graphics.RectF bounds = new android.graphics.RectF();
     private final Paint mask = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path outside = new Path(); // (everything but the panel: what the mask clears)
     private final Path area = new Path();
     private final long[] times = new long[512];
     private final double[] levels = new double[512];
@@ -46,7 +47,7 @@ public final class EarCondomGraph extends View {
         line.setStyle(Paint.Style.FILL);
         panel.setColor(theme.dark ? 0xFF26262C : 0xFFEFEFF1);
         panel.setStyle(Paint.Style.FILL);
-        mask.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));
+        mask.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT));
         setContentDescription("Ear condom: the stream's loudness and the limit");
     }
 
@@ -65,6 +66,8 @@ public final class EarCondomGraph extends View {
         super.onSizeChanged(w, h, oldW, oldH);
         bounds.set(0, 0, w, h);
         Squircle.path(bounds, Math.min(h / 4f, 12 * getResources().getDisplayMetrics().density), panelShape);
+        outside.set(panelShape);
+        outside.setFillType(Path.FillType.INVERSE_WINDING);
     }
 
     /** Where a level sits, from the top (0) to the bottom (height). */
@@ -117,7 +120,7 @@ public final class EarCondomGraph extends View {
         float thick = Math.max(1, Math.round(1.5f * getResources().getDisplayMetrics().density));
         float top = Math.round(Math.min(height - thick, Math.max(0, limitY - thick / 2)));
         canvas.drawRect(0, top, width, top + thick, line);
-        canvas.drawPath(panelShape, mask);
+        canvas.drawPath(outside, mask); // (a mode acts only where its shape covers: so the corners are cut, not the panel kept)
         canvas.restoreToCount(layer);
         removeCallbacks(frame); // (one frame waiting at a time, however often it's drawn)
         if (isShown()) postDelayed(frame, FRAME_MS);
