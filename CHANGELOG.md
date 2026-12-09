@@ -1,3 +1,17 @@
+## [4.8.0-dev.1](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.7.0...v4.8.0-dev.1) (2026-12-09)
+
+### Bug Fixes
+
+* a label shown while the picture still owes a played ad doesn't bring its end forward ([f45e24a](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/f45e24aa6cb7fd31bfd970e15856f1b73f1c5ab1))
+* a played ad's cover follows the video until it's off; a break right after keeps the cover and mute ([c691f40](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/c691f4043fff9ad0fda57ec75facbe09fb2be944))
+* a played ad's mute ends when the polls stop; a quality switched to keeps the played ad; a flash leaves a played ad's end alone ([31eb4eb](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/31eb4eb1300ef4e9ceb952532485e45478d7d225))
+* one picture-end deadline keeps a played ad's cover and mute through every path, a break right after included; the cover follows the video until then ([1651e70](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/1651e7059312527a5c8d9c457ab5c6a12306e61a))
+* the played ad's cover stays until the picture is past it; a held ad over at the live edge stays cut; muted without a cover too ([5004872](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/5004872c41f599b03f2d6f197cf9702060919218))
+
+### New Features
+
+* Mor 2.1.3: an ad no copy replaces plays under the black cover instead of freezing the stream; the cover takes every touch on the player ([8c7b953](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/8c7b9538a2242ca65b02404fa69e683f29d44d01))
+
 ## [4.7.0](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.6.0...v4.7.0) (2026-12-09)
 
 ### Bug Fixes
