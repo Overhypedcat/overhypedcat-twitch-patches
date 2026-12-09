@@ -153,7 +153,7 @@ final class AdBreakIndicator {
                 outsidePause = false;
             }
             waitCover = true;
-            if (searching && cover == null) { // (a copy may come with that search: the label, not the cover)
+            if (searching && cover == null && !pictureOwed()) { // (a copy may come with that search: the label, not the cover)
                 showNow("Waiting for ad-free feed", STALE_MS, true);
                 return;
             }
@@ -538,8 +538,10 @@ final class AdBreakIndicator {
             // The video can move without a layout of its own (a dragged mini player, a scrolling parent).
             place(parent, label, current);
             if (parent.getChildAt(parent.getChildCount() - 1) != label) label.bringToFront();
-            main.removeCallbacks(hideRunnable);
-            main.postDelayed(hideRunnable, visibleMs);
+            if (pictureEnd == 0) { // (a played ad's end planned already: a label doesn't bring it forward)
+                main.removeCallbacks(hideRunnable);
+                main.postDelayed(hideRunnable, visibleMs);
+            }
             return true;
         }
         List<View> previews = new ArrayList<>();
@@ -587,8 +589,10 @@ final class AdBreakIndicator {
         place(host, label, surface);
         // bringToFront relayouts the whole window, so only when something else covers the label.
         if (host.getChildAt(host.getChildCount() - 1) != label) label.bringToFront();
-        main.removeCallbacks(hideRunnable);
-        main.postDelayed(hideRunnable, visibleMs);
+        if (pictureEnd == 0) { // (a played ad's end planned already: a label doesn't bring it forward)
+            main.removeCallbacks(hideRunnable);
+            main.postDelayed(hideRunnable, visibleMs);
+        }
         return true;
     }
 
