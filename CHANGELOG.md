@@ -1,3 +1,9 @@
+## [4.7.0-dev.4](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.7.0-dev.3...v4.7.0-dev.4) (2026-12-09)
+
+### Bug Fixes
+
+* Ear condom limit label as wide as its widest value, never cut short, slider length steady while dragged ([d2033af](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/d2033aff51f88d7a031761d3f0ce438aff9564bf))
+
 ## [4.7.0-dev.3](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.7.0-dev.2...v4.7.0-dev.3) (2026-12-09)
 
 ### Bug Fixes
