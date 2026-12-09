@@ -32,6 +32,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import app.morphed.extension.twitch.adblock.AdCountdown;
 import app.morphed.extension.twitch.adblock.Problem;
 import app.morphed.extension.twitch.ui.Windows;
 
@@ -39,6 +40,11 @@ import app.morphed.extension.twitch.ui.Windows;
  * A small label in the top left corner of the stream's video while an ad is being blocked, in the
  * vertical and the full screen player. It is only shown while a stream plays with sound (feed
  * previews play muted), over that player's own video view, and never anywhere else.
+ * <p>
+ * While the stream waits on an ad cut out with no ad-free copy to show, the video is covered black instead, with the
+ * time to the ad's end and why it waits ({@link AdCountdown}), and the player is muted until the cover goes (a viewer's
+ * own mute is kept). The cover lies just over the video, under Twitch's own controls where the player's layout lets
+ * it, so they still work; touches go through to them.
  */
 final class AdBreakIndicator {
     /** The label goes this long after the last poll that blocked an ad (paused mid-break, it doesn't linger). */
@@ -55,6 +61,12 @@ final class AdBreakIndicator {
     private WeakReference<View> video = new WeakReference<>(null);
     private boolean callbacksRegistered;
     private TextView label;
+    private FrameLayout cover;
+    private TextView coverTime;
+    private final AdCountdown countdown = new AdCountdown();
+    private final Runnable tick = this::tickCover;
+    /** The player muted for the cover, or null: unmuted when the cover goes (unless the viewer unmuted it). */
+    private Player muted;
     private final ToastThrottle toasts = new ToastThrottle();
     /** The fallback toast on screen (or recently shown), cancelled when the label shows. */
     private Toast toast;
@@ -70,7 +82,31 @@ final class AdBreakIndicator {
 
     void show(String quality) {
         // (no copy: the picture waits on what it has for an ad-free one, said so it isn't taken for a hang)
-        show(quality == null ? "Waiting for ad-free feed" : "Blocking ads (" + quality + ")", STALE_MS);
+        if (quality == null) {
+            waiting(Long.MIN_VALUE);
+            return;
+        }
+        main.post(() -> safely(() -> {
+            hideCover(); // (a copy plays now: the picture moves again)
+            showNow("Blocking ads (" + quality + ")", STALE_MS, true);
+        }));
+    }
+
+    /** The stream waits on an ad cut out (no ad-free copy): covered, counted to the ad's end (adLeftMs, or MIN_VALUE). */
+    void waiting(long adLeftMs) {
+        waiting(adLeftMs, false);
+    }
+
+    /** searching: another search for a copy still runs; a cover already up goes on, none is put up yet. */
+    void waiting(long adLeftMs, boolean searching) {
+        main.post(() -> safely(() -> {
+            if (searching && cover == null) return;
+            countdown.told(adLeftMs, android.os.SystemClock.elapsedRealtime());
+            if (!showCover()) {
+                hideCover();
+                showNow("Waiting for ad-free feed", STALE_MS, true); // (no video to cover: the label or a message)
+            }
+        }));
     }
 
     /**
@@ -79,14 +115,29 @@ final class AdBreakIndicator {
      */
     void flash(String text, Runnable onShown) {
         main.post(() -> safely(() -> {
-            // An ongoing break keeps its own text; its label already tells the user.
-            if (label != null && !text.contentEquals(label.getText())) {
+            // An ongoing break keeps its own text (its label, or the cover): it already tells the user.
+            if (cover != null || (label != null && !text.contentEquals(label.getText()))) {
                 onShown.run();
                 return;
             }
             if (showNow(text, FLASH_MS, false)) onShown.run();
         }));
     }
+
+    /** The stream plays again inside the break: the cover off (the break's state goes on). */
+    void holdOver() {
+        main.post(() -> safely(() -> {
+            if (cover != null) DebugLog.log("Ad cover: the stream plays again");
+            hideCover();
+        }));
+    }
+
+    /** The player the cover muted, or null: still the one watched (its mute is the cover's, not the viewer's). */
+    static Player coverMuted() {
+        return coverMuted;
+    }
+
+    private static volatile Player coverMuted;
 
     /** The break is over. */
     void hide() {
@@ -115,10 +166,175 @@ final class AdBreakIndicator {
         }
     }
 
+    /** The player watched; while the cover has it muted, that one (muted, it isn't found as watched). */
+    private Player watched() {
+        Player player = muted;
+        return player != null ? player : PlayerRefresher.watchedPlayer();
+    }
+
+    /**
+     * Covers the watched stream's video black with the count, or moves the cover with it; whether it could (no video
+     * on screen, audio only, a small player: not).
+     */
+    private boolean showCover() {
+        registerCallbacks();
+        Player watched = watched();
+        if (watched == null || PlayerRefresher.playsAudioOnly(watched)) return false;
+        View surface = video.get();
+        if (cover == null || surface == null || !cover.isAttachedToWindow() || !surface.isShown() || visibleArea(surface) == 0) {
+            List<View> previews = new ArrayList<>();
+            surface = findWatchedVideo(watched, previews);
+            if (surface == null) return false;
+        }
+        if (inPictureInPicture(surface)) return false;
+        hideLabel(); // (the cover says it all)
+        dismissToast();
+        if (cover == null || video.get() != surface || !cover.isAttachedToWindow()) {
+            removeCover(); // (moved to another video view: the count and the mute go on)
+            if (!placeCover(surface)) return false;
+            video = new WeakReference<>(surface);
+            surface.addOnLayoutChangeListener(follow);
+            cover.announceForAccessibility(countdown.text(android.os.SystemClock.elapsedRealtime()) + ". " + AdCountdown.WHY);
+            DebugLog.log("Ad cover shown over " + surface.getClass().getSimpleName() + " " + describe(surface)
+                    + " (" + (cover.getParent() == surface.getParent() ? "under the player's controls" : "on the window") + ")");
+        }
+        if (cover.getParent() != surface.getParent()) placeOver((ViewGroup) cover.getParent(), cover, surface);
+        if (muted == null) {
+            try {
+                if (!watched.isMuted()) {
+                    watched.setMuted(true);
+                    muted = watched;
+                    coverMuted = watched;
+                    DebugLog.log("Ad cover: the stream's sound off until it goes");
+                }
+            } catch (Throwable t) {
+                DebugLog.log("Ad cover: the sound couldn't be turned off (" + t + ")");
+            }
+        }
+        tickCover();
+        main.removeCallbacks(hideRunnable);
+        main.postDelayed(hideRunnable, STALE_MS);
+        return true;
+    }
+
+    /** The cover put in place: right over the video in its own frame (under the controls), else on the window. */
+    private boolean placeCover(View surface) {
+        Context context = surface.getContext();
+        cover = createCover(context);
+        ViewParent parent = surface.getParent();
+        if (parent instanceof FrameLayout && surface.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            FrameLayout frame = (FrameLayout) parent;
+            frame.addView(cover, frame.indexOfChild(surface) + 1,
+                    new FrameLayout.LayoutParams((FrameLayout.LayoutParams) surface.getLayoutParams()));
+            return true;
+        }
+        ViewGroup host = hostFor(surface);
+        if (host == null) {
+            cover = null;
+            return false;
+        }
+        host.addView(cover, new FrameLayout.LayoutParams(0, 0, Gravity.TOP | Gravity.START));
+        placeOver(host, cover, surface);
+        return true;
+    }
+
+    /** On the window: over the part of the video that is on screen. */
+    private static void placeOver(ViewGroup host, View cover, View video) {
+        Rect visible = new Rect();
+        video.getGlobalVisibleRect(visible);
+        int[] origin = new int[2];
+        host.getLocationOnScreen(origin);
+        int[] screen = new int[2];
+        host.getRootView().getLocationOnScreen(screen);
+        ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) cover.getLayoutParams();
+        int left = visible.left - (origin[0] - screen[0]), top = visible.top - (origin[1] - screen[1]);
+        if (params.leftMargin != left || params.topMargin != top || params.width != visible.width()
+                || params.height != visible.height()) {
+            params.width = visible.width();
+            params.height = visible.height();
+            params.setMargins(left, top, 0, 0);
+            cover.setLayoutParams(params);
+        }
+    }
+
+    private void tickCover() {
+        main.removeCallbacks(tick);
+        if (cover == null) return;
+        long now = android.os.SystemClock.elapsedRealtime();
+        String text = countdown.text(now);
+        if (!text.contentEquals(coverTime.getText())) coverTime.setText(text);
+        long next = countdown.nextTick(now);
+        if (next >= 0) main.postDelayed(tick, next);
+    }
+
+    private FrameLayout createCover(Context context) {
+        FrameLayout frame = new FrameLayout(context);
+        frame.setBackgroundColor(Color.BLACK);
+        // (touches go through: to Twitch's controls over it, or to the player under it, as without the cover)
+        frame.setClickable(false);
+        frame.setFocusable(false);
+        android.widget.LinearLayout column = new android.widget.LinearLayout(context);
+        column.setOrientation(android.widget.LinearLayout.VERTICAL);
+        column.setGravity(Gravity.CENTER_HORIZONTAL);
+        int side = dp(context, 24);
+        column.setPadding(side, dp(context, 8), side, dp(context, 8));
+        coverTime = new TextView(context);
+        coverTime.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        coverTime.setTextColor(Color.WHITE);
+        coverTime.setGravity(Gravity.CENTER);
+        coverTime.setSingleLine(true);
+        TextView why = new TextView(context);
+        why.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        why.setTextColor(0xB3FFFFFF);
+        why.setGravity(Gravity.CENTER);
+        why.setText(AdCountdown.WHY);
+        why.setPadding(0, dp(context, 6), 0, 0);
+        column.addView(coverTime, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        column.addView(why, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        frame.addView(column, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        return frame;
+    }
+
+    /** The cover off, the count forgotten, and the sound back if the cover turned it off. */
+    private void hideCover() {
+        countdown.clear();
+        removeCover();
+        Player player = muted;
+        muted = null;
+        coverMuted = null;
+        if (player != null) {
+            try {
+                if (player.isMuted()) player.setMuted(false); // (unmuted meanwhile: the viewer's, left so)
+                DebugLog.log("Ad cover: the stream's sound back on");
+            } catch (Throwable t) {
+                DebugLog.log("Ad cover: the sound couldn't be turned on again (" + t + ")"); // (a released player)
+            }
+        }
+    }
+
+    /** The cover's view off the screen. */
+    private void removeCover() {
+        main.removeCallbacks(tick);
+        if (cover != null) {
+            DebugLog.log("Ad cover hidden");
+            if (cover.getParent() instanceof ViewGroup) ((ViewGroup) cover.getParent()).removeView(cover);
+            cover = null;
+            coverTime = null;
+            if (label == null) {
+                View surface = video.get();
+                if (surface != null) surface.removeOnLayoutChangeListener(follow);
+                video = new WeakReference<>(null);
+            }
+        }
+    }
+
     /** Returns whether the user got to see it (label or toast); {@code duringBreak} for break labels. */
     private boolean showNow(String text, long visibleMs, boolean duringBreak) {
         registerCallbacks();
-        Player watched = PlayerRefresher.watchedPlayer();
+        Player watched = watched();
         if (watched == null) {
             hideNow();
             DebugLog.log("Label not shown (" + text + "): no stream playing");
@@ -236,6 +452,10 @@ final class AdBreakIndicator {
     private void replace() {
         safely(() -> {
             View surface = video.get();
+            if (cover != null && surface != null && cover.getParent() instanceof ViewGroup
+                    && cover.getParent() != surface.getParent()) {
+                placeOver((ViewGroup) cover.getParent(), cover, surface);
+            }
             if (label == null || surface == null || !(label.getParent() instanceof ViewGroup)) return;
             if (visibleArea(surface) == 0) {
                 hideNow();
@@ -247,9 +467,16 @@ final class AdBreakIndicator {
 
     private void hideNow() {
         main.removeCallbacks(hideRunnable);
-        View surface = video.get();
-        if (surface != null) surface.removeOnLayoutChangeListener(follow);
-        video = new WeakReference<>(null);
+        hideCover();
+        hideLabel();
+    }
+
+    private void hideLabel() {
+        if (cover == null) {
+            View surface = video.get();
+            if (surface != null) surface.removeOnLayoutChangeListener(follow);
+            video = new WeakReference<>(null);
+        }
         if (label != null) {
             DebugLog.log("Label hidden");
             if (label.getParent() instanceof ViewGroup) ((ViewGroup) label.getParent()).removeView(label);

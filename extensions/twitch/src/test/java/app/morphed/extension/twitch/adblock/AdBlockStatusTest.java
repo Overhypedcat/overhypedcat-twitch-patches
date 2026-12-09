@@ -55,4 +55,75 @@ public class AdBlockStatusTest {
         assertNull("another stream starts clean", AdBlockStatus.status().problem);
         assertEquals("No ads so far", AdBlockStatus.status().line());
     }
+
+    @Test
+    public void everyBreakBlockedIsCountedAndKeptAcrossLaunches() {
+        AdBlockStatus.reset();
+        long[] saved = {41};
+        AdBlockStatus.Store store = new AdBlockStatus.Store() {
+            @Override
+            public long load() {
+                return saved[0];
+            }
+
+            @Override
+            public void save(long count) {
+                saved[0] = count;
+            }
+        };
+        AdBlockStatus.keepCountIn(store);
+        assertEquals(41, AdBlockStatus.breaksBlocked());
+        AdBlockStatus.breakOver();
+        AdBlockStatus.clientAdBlocked();
+        assertEquals(43, saved[0]);
+        assertEquals("43 ad breaks blocked since install", AdBlockStatus.breaksLine());
+        AdBlockStatus.reset();
+        assertNull("no store: nothing said", AdBlockStatus.breaksLine());
+        saved[0] = 1;
+        AdBlockStatus.keepCountIn(store);
+        assertEquals("1 ad break blocked since install", AdBlockStatus.breaksLine());
+        AdBlockStatus.reset();
+    }
+
+    @Test
+    public void aCountMadeBeforeTheSavedOneCanBeReadIsAddedToIt() {
+        AdBlockStatus.reset();
+        long[] saved = {10};
+        boolean[] readable = {false};
+        AdBlockStatus.keepCountIn(new AdBlockStatus.Store() {
+            @Override
+            public long load() {
+                if (!readable[0]) throw new IllegalStateException("not yet");
+                return saved[0];
+            }
+
+            @Override
+            public void save(long count) {
+                saved[0] = count;
+            }
+        });
+        AdBlockStatus.breakOver();
+        assertEquals("never written over", 10, saved[0]);
+        readable[0] = true;
+        AdBlockStatus.breakOver();
+        assertEquals(12, saved[0]);
+        AdBlockStatus.reset();
+    }
+
+    @Test
+    public void anAdTheAppPlaysItselfIsCountedOncePerBreak() {
+        AdBlockStatus.reset();
+        long[] clock = {0};
+        AdBlockStatus.clock = () -> clock[0];
+        AdBlockStatus.clientAdBlocked();
+        clock[0] = AdBlockStatus.CLIENT_SAME_BREAK_MS - 1;
+        AdBlockStatus.clientAdBlocked();
+        assertEquals(1, AdBlockStatus.breaksBlocked());
+        clock[0] = 2 * AdBlockStatus.CLIENT_SAME_BREAK_MS;
+        AdBlockStatus.blocking(null); // (inside a stitched break: that one counts, when it ends)
+        AdBlockStatus.clientAdBlocked();
+        assertEquals(1, AdBlockStatus.breaksBlocked());
+        AdBlockStatus.clock = () -> System.nanoTime() / 1_000_000;
+        AdBlockStatus.reset();
+    }
 }

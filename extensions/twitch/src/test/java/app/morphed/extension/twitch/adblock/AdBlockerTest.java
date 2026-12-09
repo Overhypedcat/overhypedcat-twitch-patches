@@ -25,6 +25,8 @@ public class AdBlockerTest {
     private long now = 1_000_000;
     private int refreshes;
     private final List<String> notices = new ArrayList<>();
+    private final List<Long> adLeft = new ArrayList<>();
+    private int holdsOver;
     private final List<Problem> problems = new ArrayList<>();
     private AdBlocker blocker;
 
@@ -36,6 +38,17 @@ public class AdBlockerTest {
             @Override
             public void onBlocking(String quality) {
                 notices.add("blocking " + quality);
+            }
+
+            @Override
+            public void onWaiting(long adLeftMs) {
+                adLeft.add(adLeftMs);
+                onBlocking(null);
+            }
+
+            @Override
+            public void onHoldOver() {
+                holdsOver++;
             }
 
             @Override
@@ -362,6 +375,8 @@ public class AdBlockerTest {
         blocker.process(NATIVE_1080, Playlists.media("n", 102, "llaa", true));
 
         assertEquals(Collections.singletonList("blocking null"), notices);
+        // (its ads reach the newest segment, and the DATERANGE's end is long past: none left past it)
+        assertEquals(Collections.singletonList(0L), adLeft);
     }
 
     @Test
@@ -1109,5 +1124,16 @@ public class AdBlockerTest {
                 .toLocalTime().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss.SSS"));
         assertEquals("numbers 100-101, newest from " + newest + ", 1 discontinuities, 1 prefetch",
                 AdBlocker.servedSummary(app.morphed.extension.twitch.hls.MediaPlaylist.parse(text, "https://a/p.m3u8")));
+    }
+
+    @Test
+    public void theCoverGoesOnTheFirstPollWithoutAdsTheBreakAfterTwo() {
+        for (String type : BackupStreamFinder.PLAYER_TYPES) backupHasAds(type, true);
+        blocker.process(NATIVE_1080, Playlists.media("n", 100, "llll", false));
+        blocker.process(NATIVE_1080, Playlists.media("n", 102, "llaa", true));
+        blocker.process(NATIVE_1080, Playlists.media("n", 106, "llll", false));
+        blocker.process(NATIVE_1080, Playlists.media("n", 108, "llll", false));
+        assertEquals(java.util.Arrays.asList("blocking null", "over"), notices);
+        assertEquals("from the first clean poll on", 2, holdsOver);
     }
 }

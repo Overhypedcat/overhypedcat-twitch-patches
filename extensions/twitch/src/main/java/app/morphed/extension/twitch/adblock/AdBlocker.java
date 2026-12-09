@@ -89,6 +89,27 @@ public final class AdBlocker {
          */
         void onBlocking(String quality);
 
+        /**
+         * Called on every playlist poll whose ad segments are cut out with no ad-free stream to show: the player
+         * waits on what it has. adLeftMs: how much of the ads is left past the playlist's newest segment, or
+         * {@link Long#MIN_VALUE} when the playlist doesn't say.
+         */
+        default void onWaiting(long adLeftMs) {
+            onBlocking(null);
+        }
+
+        /**
+         * As {@link #onWaiting(long)}, while another poll's search for an ad-free copy still runs: a wait already
+         * shown goes on, a new one isn't started yet (the copy may come with that search).
+         */
+        default void onWaiting(long adLeftMs, boolean searching) {
+            onWaiting(adLeftMs);
+        }
+
+        /** In a break, a poll without ad segments: the stream plays again (the break itself ends after two). */
+        default void onHoldOver() {
+        }
+
         /** The ad segments are gone and the original stream plays again. */
         void onBreakOver();
     }
@@ -345,6 +366,7 @@ public final class AdBlocker {
         // during one cuts the ad out instead of starting another.
         BackupStreamFinder.Result backup = null;
         String searchNote = "";
+        boolean othersSearch = false; // (another poll's search runs: its copy may yet come)
         if (playlist.hasAdSegments()) {
             MasterPlaylist.Variant variant = session.master.byUrl(session.variantUrlFor(url));
             if (variant == null) {
@@ -354,6 +376,7 @@ public final class AdBlocker {
                 // use without waiting, so the stream stays on one source instead of cutting the ad.
                 backup = session.backupResults.get(UrlKey.of(variant.url));
                 searchNote = " (another poll is searching)";
+                othersSearch = backup == null;
             } else {
                 long searchStart = clock.getAsLong();
                 try {
@@ -369,7 +392,7 @@ public final class AdBlocker {
         synchronized (session) {
             long waited = clock.getAsLong() - waitStart;
             if (waited > 100 && logger.detailed()) logger.log("Waited " + waited + "ms for " + session.channel + " (another playlist was being handled)");
-            String output = handleMediaPlaylist(session, url, body, playlist, backup, searchNote);
+            String output = handleMediaPlaylist(session, url, body, playlist, backup, searchNote, othersSearch);
             if (logger.detailed() && output != null) logger.log("Served " + session.channel + ": " + servedSummary(MediaPlaylist.parse(output, url)));
             return output;
         }
@@ -377,7 +400,7 @@ public final class AdBlocker {
 
     /** Called with the session locked. */
     private String handleMediaPlaylist(StreamSession session, String url, String body, MediaPlaylist playlist,
-                                       BackupStreamFinder.Result backup, String searchNote) {
+                                       BackupStreamFinder.Result backup, String searchNote, boolean othersSearch) {
         // A playlist of another player (not the stream on screen) is blocked without a label.
         BreakListener breaks = session.quiet ? BreakListener.NONE : this.breaks;
         session.lastSeen = clock.getAsLong();
@@ -411,8 +434,11 @@ public final class AdBlocker {
                 MediaPlaylist backupPlaylist = MediaPlaylist.parse(backup.playlist, backup.url);
                 return stitcher.process(backupPlaylist, backup.playlist, "backup:" + backup.playerType);
             }
-            logger.log("No ad-free stream" + searchNote + ", cutting the ad out");
-            breaks.onBlocking(null);
+            long left = AdMarkers.adLeftMs(playlist, body);
+            logger.log("No ad-free stream" + searchNote + ", cutting the ad out ("
+                    + (left == Long.MIN_VALUE ? "its end not given" : "ends " + Math.round(left / 1000.0)
+                    + " s past the newest segment") + ")");
+            breaks.onWaiting(left, othersSearch);
             return stitcher.process(playlist, body, PlaylistStitcher.NATIVE);
         }
 
@@ -420,6 +446,7 @@ public final class AdBlocker {
         // ad segments. It ends after two clean polls in a row, so a single clean window (for example
         // between two ads) does not end it and start it again moments later.
         if (quality.swappingAds) {
+            breaks.onHoldOver(); // (the ad's cut is over: the stream moves again, under no cover)
             // Still in this quality's break: stitched on until it's over, so the player's numbering carries on.
             String output = stitcher.process(playlist, body, PlaylistStitcher.NATIVE);
             // Another quality still in the break (polled moments ago) keeps it open: the label and
