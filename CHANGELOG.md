@@ -1,3 +1,9 @@
+## [4.7.0-dev.1](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.6.0...v4.7.0-dev.1) (2026-12-09)
+
+### New Features
+
+* Twitch 32.4.0, black ad cover with countdown, Ear condom, and Mor 2.0.13 to 2.1.2's filter and unlock changes ([6d9d626](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/6d9d626fa6febd798dc659ee4dd3eebebf95dd47))
+
 ## [4.6.0](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.5.0...v4.6.0) (2026-12-09)
 
 ### New Features
