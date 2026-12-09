@@ -649,6 +649,24 @@ public class AdBlockerTest {
     }
 
     @Test
+    public void anAdHeldBackThatIsOverByTheTimeTheSearchFailsStaysCut() throws Exception {
+        for (String type : BackupStreamFinder.PLAYER_TYPES) backupHasAds(type, true);
+        http.delays.put("site-1080.m3u8", 2_500L);
+        blocker.process(NATIVE_1080, Playlists.media("n", 100, "llll", false));
+        String held = blocker.process(NATIVE_1080, Playlists.media("n", 102, "llaa", true));
+        assertFalse(held.contains("/ads/"));
+
+        Thread.sleep(3_000); // (the search comes back: every player type has the ad)
+        http.delays.clear();
+        String out = blocker.process(NATIVE_1080, Playlists.media("n", 104, "aall", true));
+
+        assertFalse("the player waited on the last live segment: given now, it would play the ad uncovered",
+                out.contains("/ads/"));
+        assertTrue(out.contains(Playlists.segment("n", 107)));
+        assertEquals(0, adsPlayed);
+    }
+
+    @Test
     public void aPreRollWithNothingBeforeItPlaysEvenWhileASearchRuns() {
         backupHasAds("site", false);
         http.delays.put("site-1080.m3u8", 2_500L);

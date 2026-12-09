@@ -176,7 +176,6 @@ final class StreamSession {
         return true;
     }
 
-    /** @param polledKey the quality being polled now: its stitcher hands back to Twitch's playlist itself */
     /** An ad of this break played on any quality: none is held back (a quality switched to mid-break would freeze). */
     boolean breakAdPlayed() {
         for (QualityState state : qualities.values()) {
@@ -192,6 +191,7 @@ final class StreamSession {
         }
     }
 
+    /** @param polledKey the quality being polled now: its stitcher hands back to Twitch's playlist itself */
     private void resetAfterBreak(String polledKey, long now) {
         for (QualityState state : qualities.values()) state.adPlayed = false; // (the next break starts afresh)
         // No quality is in a break any more: the next one starts with a fresh search, and searches

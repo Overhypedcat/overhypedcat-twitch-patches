@@ -473,7 +473,10 @@ public final class AdBlocker {
             // quality (its segments are the player's already). A player on its own (no copy is looked for for it)
             // still has its ad cut out.
             boolean waiting = othersSearch || session.searchRunning();
-            if (!session.breakAdPlayed() && (waiting || session.standalone) && stitcher.canHoldBack(playlist)) {
+            // (an ad held back that is over at the live edge by now stays cut: given now, the player waiting on the
+            // last live segment would play it after all, and uncovered)
+            boolean heldPastIt = !newest.isAd() && !quality.adPlayed;
+            if (heldPastIt || !session.breakAdPlayed() && (waiting || session.standalone) && stitcher.canHoldBack(playlist)) {
                 logger.log("No ad-free stream" + searchNote + (waiting ? " yet, holding the ad back while one is looked for ("
                         : ", cutting the ad out (") + ends + ")");
                 if (newest.isAd()) {
