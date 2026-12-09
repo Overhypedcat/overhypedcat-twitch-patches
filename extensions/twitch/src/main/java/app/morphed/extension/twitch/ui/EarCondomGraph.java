@@ -21,7 +21,7 @@ public final class EarCondomGraph extends View {
     static final double BOTTOM_DB = -60;
     private static final long FRAME_MS = 50;
     /** Levels further apart than this: the sound stopped between them (paused), drawn as silence. */
-    static final long GAP_MS = 250;
+    public static final long GAP_MS = 250;
     private static final int ACCENT = 0xFF9146FF; // Twitch's purple
 
     private final Paint level = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -30,6 +30,7 @@ public final class EarCondomGraph extends View {
     private final Paint panel = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path panelShape = new Path();
     private final android.graphics.RectF bounds = new android.graphics.RectF();
+    private final Paint mask = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path area = new Path();
     private final long[] times = new long[512];
     private final double[] levels = new double[512];
@@ -45,6 +46,7 @@ public final class EarCondomGraph extends View {
         line.setStyle(Paint.Style.FILL);
         panel.setColor(theme.dark ? 0xFF26262C : 0xFFEFEFF1);
         panel.setStyle(Paint.Style.FILL);
+        mask.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));
         setContentDescription("Ear condom: the stream's loudness and the limit");
     }
 
@@ -55,6 +57,14 @@ public final class EarCondomGraph extends View {
         float density = getResources().getDisplayMetrics().density;
         int height = Math.round(Math.max(56 * density, Math.min(96 * density, width * 0.18f)));
         setMeasuredDimension(width, resolveSize(height, heightSpec));
+    }
+
+    /** Its panel's shape, made once per size. */
+    @Override
+    protected void onSizeChanged(int w, int h, int oldW, int oldH) {
+        super.onSizeChanged(w, h, oldW, oldH);
+        bounds.set(0, 0, w, h);
+        Squircle.path(bounds, Math.min(h / 4f, 12 * getResources().getDisplayMetrics().density), panelShape);
     }
 
     /** Where a level sits, from the top (0) to the bottom (height). */
@@ -75,12 +85,10 @@ public final class EarCondomGraph extends View {
         long now = SystemClock.uptimeMillis();
         int n = EarCondomLevels.since(now - SPAN_MS - FRAME_MS * 2, times, levels);
         float limitY = yOf(PatchSettings.earCondomDb(), height);
-        // its panel, a squircle; everything drawn inside it
-        bounds.set(0, 0, width, height);
-        Squircle.path(bounds, Math.min(height / 4f, 12 * getResources().getDisplayMetrics().density), panelShape);
-        canvas.drawPath(panelShape, panel);
-        canvas.save();
-        canvas.clipPath(panelShape);
+        // Panel, area and line drawn square on a layer, then cut to the squircle once: one antialiased edge
+        // (a clip under an antialiased panel leaves a hairline of the panel's colour at the corners).
+        int layer = canvas.saveLayer(bounds, null);
+        canvas.drawRect(bounds, panel);
         if (n > 1) {
             area.rewind();
             area.moveTo(xOf(times[0], now, width), height);
@@ -109,7 +117,8 @@ public final class EarCondomGraph extends View {
         float thick = Math.max(1, Math.round(1.5f * getResources().getDisplayMetrics().density));
         float top = Math.round(Math.min(height - thick, Math.max(0, limitY - thick / 2)));
         canvas.drawRect(0, top, width, top + thick, line);
-        canvas.restore();
+        canvas.drawPath(panelShape, mask);
+        canvas.restoreToCount(layer);
         removeCallbacks(frame); // (one frame waiting at a time, however often it's drawn)
         if (isShown()) postDelayed(frame, FRAME_MS);
     }

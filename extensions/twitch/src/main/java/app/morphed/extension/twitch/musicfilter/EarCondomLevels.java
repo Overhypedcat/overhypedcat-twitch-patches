@@ -17,7 +17,16 @@ public final class EarCondomLevels {
     private EarCondomLevels() {
     }
 
+    private static long last;
+
     static synchronized void add(long t, double db) {
+        // (the graph draws a gap over GAP_MS as a pause: logged, to tell pauses from the player's write rhythm)
+        if (count > 0 && t - last > app.morphed.extension.twitch.ui.EarCondomGraph.GAP_MS && t - last < 5_000) {
+            String gap = "Ear condom levels: " + (t - last) + " ms gap";
+            android.util.Log.d("TwitchMorphed", gap);
+            app.morphed.extension.twitch.patches.DebugLog.log(gap);
+        }
+        last = t;
         TIMES[next] = t;
         LEVELS[next] = db;
         next = (next + 1) % KEPT;
