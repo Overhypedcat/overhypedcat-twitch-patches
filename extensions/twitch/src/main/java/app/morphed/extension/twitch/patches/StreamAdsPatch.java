@@ -302,6 +302,7 @@ public final class StreamAdsPatch {
 
             @Override
             public void onHoldOver() {
+                AdBlockStatus.playingAgain();
                 INDICATOR.holdOver();
             }
 

@@ -26,6 +26,9 @@ final class StreamSession {
         int cleanPolls;
         /** When this quality was last polled; a quality the player left no longer holds a break open. */
         long lastPoll;
+        /** The newest segment's number of the newest playlist handled (-1: none yet), and whether it was an ad. */
+        long newestSequence = -1;
+        boolean newestWasAd;
     }
 
     /** How long a quality can go without a poll before it counts as left. */

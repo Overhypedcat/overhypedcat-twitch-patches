@@ -240,7 +240,13 @@ public final class SongRemoval {
         Renderer state = null;
         try {
             state = state(renderer);
-            if (state != null) condomFormat(renderer, state);
+            if (state != null) {
+                try {
+                    condomFormat(renderer, state);
+                } catch (RuntimeException e) { // (only a line in the Options: never the sound's failure)
+                    DebugLog.log("Ear condom: the sound's format couldn't be told (" + e + ")");
+                }
+            }
             if (state == null || !state.usable) return buffer;
             synchronized (state) {
                 if (state.failed) return delayed(state, buffer, size, volume(renderer));

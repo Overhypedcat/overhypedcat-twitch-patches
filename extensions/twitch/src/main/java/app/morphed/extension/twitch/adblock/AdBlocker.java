@@ -364,7 +364,6 @@ public final class AdBlocker {
         // The search can take seconds, so it runs without the session lock: a retry of a timed out
         // request must not queue up behind it. One search per stream at a time; a poll arriving
         // during one cuts the ad out instead of starting another.
-        long pollStart = clock.getAsLong(); // (a poll handled after this one began makes this one's ads stale)
         BackupStreamFinder.Result backup = null;
         String searchNote = "";
         boolean othersSearch = false; // (another poll's search runs: its copy may yet come)
@@ -393,7 +392,7 @@ public final class AdBlocker {
         synchronized (session) {
             long waited = clock.getAsLong() - waitStart;
             if (waited > 100 && logger.detailed()) logger.log("Waited " + waited + "ms for " + session.channel + " (another playlist was being handled)");
-            String output = handleMediaPlaylist(session, url, body, playlist, backup, searchNote, othersSearch, pollStart);
+            String output = handleMediaPlaylist(session, url, body, playlist, backup, searchNote, othersSearch);
             if (logger.detailed() && output != null) logger.log("Served " + session.channel + ": " + servedSummary(MediaPlaylist.parse(output, url)));
             return output;
         }
@@ -401,17 +400,21 @@ public final class AdBlocker {
 
     /** Called with the session locked. */
     private String handleMediaPlaylist(StreamSession session, String url, String body, MediaPlaylist playlist,
-                                       BackupStreamFinder.Result backup, String searchNote, boolean othersSearch,
-                                       long pollStart) {
+                                       BackupStreamFinder.Result backup, String searchNote, boolean othersSearch) {
         // A playlist of another player (not the stream on screen) is blocked without a label.
         BreakListener breaks = session.quiet ? BreakListener.NONE : this.breaks;
         session.lastSeen = clock.getAsLong();
         session.lastVariantUrl = session.variantUrlFor(url);
         PlaylistStitcher stitcher = session.stitcherFor(url);
         StreamSession.QualityState quality = session.qualityFor(url);
-        // Another poll of this quality was handled while this one searched: its playlist is newer, this one's
-        // ads may be over already (served as they are, but they start or hold no wait).
-        boolean stale = quality.lastPoll > pollStart;
+        // A newer playlist of this quality was handled while this one searched, and its live edge was past the
+        // ad: this one's ads are over already (served cut out, but they start or hold no wait).
+        MediaPlaylist.Segment newest = playlist.segments.isEmpty() ? null : playlist.segments.get(playlist.segments.size() - 1);
+        boolean stale = newest != null && newest.sequence < quality.newestSequence && !quality.newestWasAd;
+        if (newest != null && newest.sequence >= quality.newestSequence) {
+            quality.newestSequence = newest.sequence;
+            quality.newestWasAd = newest.isAd();
+        }
         quality.lastPoll = session.lastSeen;
         if (logger.detailed()) logger.log(pollSummary(session, url, playlist, quality));
 
@@ -447,7 +450,6 @@ public final class AdBlocker {
             logger.log("No ad-free stream" + searchNote + ", cutting the ad out ("
                     + (left == Long.MIN_VALUE ? "its end not given" : "ends " + Math.round(left / 1000.0)
                     + " s past the newest segment") + ")");
-            MediaPlaylist.Segment newest = playlist.segments.get(playlist.segments.size() - 1);
             if (newest.isAd()) {
                 breaks.onWaiting(left, othersSearch);
             } else {

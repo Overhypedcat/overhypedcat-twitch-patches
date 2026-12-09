@@ -144,4 +144,13 @@ public class AdBlockStatusTest {
         AdBlockStatus.clock = () -> System.nanoTime() / 1_000_000;
         AdBlockStatus.reset();
     }
+
+    @Test
+    public void theLineSaysTheStreamPlaysAgainOnceTheAdIsPast() {
+        AdBlockStatus.reset();
+        AdBlockStatus.blocking(null);
+        AdBlockStatus.playingAgain();
+        assertEquals(AdBlockStatus.PLAYING_AGAIN, AdBlockStatus.status().activity);
+        AdBlockStatus.reset();
+    }
 }

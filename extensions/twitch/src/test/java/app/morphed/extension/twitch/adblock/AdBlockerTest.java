@@ -1149,4 +1149,17 @@ public class AdBlockerTest {
         assertEquals("the break goes on while its segments are in the window",
                 Collections.singletonList("blocking null"), notices);
     }
+
+    @Test
+    public void anOlderPlaylistHandledAfterANewerOnePastTheAdStartsNoWait() {
+        for (String type : BackupStreamFinder.PLAYER_TYPES) backupHasAds(type, true);
+        blocker.process(NATIVE_1080, Playlists.media("n", 100, "llll", false));
+        blocker.process(NATIVE_1080, Playlists.media("n", 102, "llaa", true));
+        blocker.process(NATIVE_1080, Playlists.media("n", 106, "aall", true)); // (newer: the ad is over)
+        assertEquals(1, adLeft.size());
+        blocker.process(NATIVE_1080, Playlists.media("n", 103, "llaa", true)); // (its search took long)
+        assertEquals("a stale playlist starts no wait", 1, adLeft.size());
+        blocker.process(NATIVE_1080, Playlists.media("n", 108, "llaa", true)); // (a new ad at the edge)
+        assertEquals(2, adLeft.size());
+    }
 }
