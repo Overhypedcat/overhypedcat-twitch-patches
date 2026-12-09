@@ -75,12 +75,32 @@ final class AdBreakIndicator {
     private boolean playedCover;
     /** Under a played cover: the player was seen playing; and a pause since, made from outside, is kept. */
     private boolean sawPlaying, outsidePause;
-    private boolean coverOffPending;
+    /**
+     * When the picture is past the last ad that played (elapsedRealtime), or 0. Until then nothing takes its cover off or
+     * turns the sound back on, the polls of a break after it included; coverOffLater is posted exactly while it's set.
+     */
+    private long pictureEnd;
+    /** The cover is over an ad cut out that the stream waits on (a break of its own, after a played ad's maybe). */
+    private boolean waitCover;
+    static final long FOLLOW_MS = 700;
     private final Runnable coverOffLater = () -> safely(() -> {
-        coverOffPending = false;
+        main.removeCallbacks(this.followPicture); // (declared below)
+        pictureEnd = 0;
         DebugLog.log("Ad cover: the picture is past the ad");
-        endAll();
+        if (playedCover || !waitCover) endAll();
+        else staleEndLater(); // (a break after it waits under the cover: its own polls rule it now)
     });
+    /** Until the picture is past the ad, the cover follows the video (no polls do it then): off a screen left, back on. */
+    private final Runnable followPicture = () -> safely(() -> {
+        if (pictureEnd == 0) return;
+        if (!showCover()) removeCover();
+        main.postDelayed(this.followPicture, FOLLOW_MS);
+    });
+
+    /** An ad played that the picture isn't past yet: its cover and mute stay. */
+    private boolean pictureOwed() {
+        return playedCover || pictureEnd > android.os.SystemClock.elapsedRealtime();
+    }
     private final AdCountdown countdown = new AdCountdown();
     private final Runnable tick = this::tickCover;
     /** The player muted for the cover, or null: unmuted when the cover goes (unless the viewer unmuted it). */
@@ -105,7 +125,8 @@ final class AdBreakIndicator {
             return;
         }
         main.post(() -> safely(() -> {
-            if (playedCover) {
+            waitCover = false;
+            if (pictureOwed()) {
                 // (a copy follows the ad already given: covered until the picture is past that ad; no label meanwhile,
                 // the cover is over the video)
                 coverOffAfterPicture();
@@ -125,20 +146,21 @@ final class AdBreakIndicator {
     void waiting(long adLeftMs, boolean searching) {
         main.post(() -> safely(() -> {
             if (playedCover) {
-                // (a new break within the last one's picture delay: its cover and mute carry over, its end doesn't)
-                main.removeCallbacks(coverOffLater);
-                coverOffPending = false;
+                // (a new break within the last one's picture delay: its cover and mute carry over, kept at least
+                // until the picture is past that ad)
                 playedCover = false;
                 sawPlaying = false;
                 outsidePause = false;
             }
+            waitCover = true;
             if (searching && cover == null) { // (a copy may come with that search: the label, not the cover)
                 showNow("Waiting for ad-free feed", STALE_MS, true);
                 return;
             }
             countdown.told(adLeftMs, android.os.SystemClock.elapsedRealtime());
             if (!showCover()) {
-                hideCover();
+                if (pictureOwed()) removeCover(); // (the sound stays off for the ad the picture still shows)
+                else hideCover();
                 showNow("Waiting for ad-free feed", STALE_MS, true); // (no video to cover: the label or a message)
             }
         }));
@@ -148,7 +170,9 @@ final class AdBreakIndicator {
     void adPlaying(long adLeftMs) {
         main.post(() -> safely(() -> {
             main.removeCallbacks(coverOffLater); // (the next ad of the break: the cover stays)
-            coverOffPending = false;
+            main.removeCallbacks(followPicture);
+            pictureEnd = 0;
+            waitCover = false;
             Player watched = watched();
             long behind = latencyMs(watched);
             countdown.told(adLeftMs == Long.MIN_VALUE ? Long.MIN_VALUE : adLeftMs + behind,
@@ -223,10 +247,11 @@ final class AdBreakIndicator {
     private void coverOffAfterPicture() {
         // (until it's off, the cover follows the video as on every ad poll: off a screen left, back on a video back)
         if (!showCover()) removeCover();
-        if (coverOffPending) return;
-        coverOffPending = true;
+        if (pictureEnd != 0) return;
         long behind = latencyMs(watched());
+        pictureEnd = android.os.SystemClock.elapsedRealtime() + behind;
         main.postDelayed(coverOffLater, behind);
+        main.postDelayed(followPicture, FOLLOW_MS);
         // (no stale end before it: the ad polls are over, and it would bare the ad's last seconds; still one after it)
         main.removeCallbacks(hideRunnable);
         main.postDelayed(hideRunnable, behind + STALE_MS);
@@ -241,7 +266,7 @@ final class AdBreakIndicator {
         main.post(() -> safely(() -> {
             // An ongoing break keeps its own text (its label, or the cover): it already tells the user.
             // (an ad that plays keeps its own end too, its cover off the screen for now or not)
-            if (cover != null || playedCover || (label != null && !text.contentEquals(label.getText()))) {
+            if (cover != null || pictureOwed() || (label != null && !text.contentEquals(label.getText()))) {
                 onShown.run();
                 return;
             }
@@ -252,7 +277,8 @@ final class AdBreakIndicator {
     /** The stream plays again inside the break: the cover off (the break's state goes on). */
     void holdOver() {
         main.post(() -> safely(() -> {
-            if (playedCover) {
+            waitCover = false;
+            if (pictureOwed()) {
                 coverOffAfterPicture(); // (the live edge is past the ad; the picture follows some seconds behind)
                 return;
             }
@@ -272,7 +298,8 @@ final class AdBreakIndicator {
     void hide() {
         main.post(() -> safely(() -> {
             toasts.breakOver();
-            if (playedCover) {
+            waitCover = false;
+            if (pictureOwed()) {
                 hideLabel();
                 coverOffAfterPicture();
                 return;
@@ -342,7 +369,7 @@ final class AdBreakIndicator {
         if (!why.contentEquals(coverWhy.getText())) coverWhy.setText(why);
         muteForCover(watched);
         tickCover();
-        if (!coverOffPending) staleEndLater(); // (its end planned already: that one stands)
+        if (pictureEnd == 0) staleEndLater(); // (its end planned already: that one stands)
         return true;
     }
 
@@ -441,7 +468,9 @@ final class AdBreakIndicator {
     private void hideCover() {
         countdown.clear();
         main.removeCallbacks(coverOffLater);
-        coverOffPending = false;
+        main.removeCallbacks(followPicture);
+        pictureEnd = 0;
+        waitCover = false;
         playedCover = false;
         sawPlaying = false;
         outsidePause = false;
@@ -615,10 +644,10 @@ final class AdBreakIndicator {
      * its count and its end: only the cover's view goes (put back on the next poll, once the video is there again).
      */
     private void hideNow() {
-        if (playedCover) {
+        if (pictureOwed()) {
             removeCover();
             hideLabel();
-            if (!coverOffPending) staleEndLater(); // (its end planned already: that one stands)
+            if (pictureEnd == 0) staleEndLater(); // (its end planned already: that one stands)
             return;
         }
         endAll();
