@@ -17,7 +17,9 @@ lock and a few player options.
   "Removing song", "Retrying 6 s") or what went wrong. Songs heard before are recognised again without a new
   download.
 - **Ear condom.** Turns the stream's sound down wherever it gets louder than a limit you set (-20 dB by default),
-  and back up once it is quieter. It works with song removal or on its own, on every stream.
+  and back up once it is quieter. It works with song removal or on its own, on every stream. While it is on, a
+  graph above its limit slider shows the last 8 seconds of the stream's loudness, the limit across it and, in purple,
+  what went over it.
 - **Quality unlock.** Plays streams in the higher qualities (such as 1440p) that Twitch offers only in some
   countries, through your own WireGuard VPN server. Only the streams that gain a quality go through it, and an
   unlocked stream keeps its quality through player reloads and ad breaks.
@@ -88,7 +90,8 @@ video player is Amazon IVS, whose classes the extension compiles against through
   resampler steered by the measured gap), and an ear that stops cancelling is reset. The sound is delayed a
   fraction of a second for the filter, and the picture is kept in step.
 - **Ear condom.** A limiter at the end of the same audio hook: the RMS of a 10 ms window (with the player's volume
-  counted in) against the limit, 5 ms look-ahead, 1.5 ms attack, 0.1 s hold, 0.2 s release.
+  counted in) against the limit, 5 ms look-ahead, 1.5 ms attack, 0.1 s hold, 0.2 s release. It reports the loudest
+  level 20 times a second, only for the stream being heard; the graph draws them and shows a pause as silence.
 - **Quality unlock.** A user-space WireGuard client (Curve25519, ChaCha20-Poly1305, BLAKE2s) with its own TCP/IP
   and TLS stack runs inside the app, so no Android VPN permission is used. A stream's master playlist (its list of
   qualities) is also asked for through the tunnel; when it offers more, that stream's requests go through it, and
