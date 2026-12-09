@@ -124,7 +124,14 @@ final class AdBreakIndicator {
     /** searching: another search for a copy still runs; a cover already up goes on, none is put up yet. */
     void waiting(long adLeftMs, boolean searching) {
         main.post(() -> safely(() -> {
-            if (playedCover) hideCover(); // (a new break, within the last one's picture delay: started afresh)
+            if (playedCover) {
+                // (a new break within the last one's picture delay: its cover and mute carry over, its end doesn't)
+                main.removeCallbacks(coverOffLater);
+                coverOffPending = false;
+                playedCover = false;
+                sawPlaying = false;
+                outsidePause = false;
+            }
             if (searching && cover == null) { // (a copy may come with that search: the label, not the cover)
                 showNow("Waiting for ad-free feed", STALE_MS, true);
                 return;
@@ -214,6 +221,8 @@ final class AdBreakIndicator {
 
     /** The cover off once the picture has caught up with the live edge (it plays that far behind). */
     private void coverOffAfterPicture() {
+        // (until it's off, the cover follows the video as on every ad poll: off a screen left, back on a video back)
+        if (!showCover()) removeCover();
         if (coverOffPending) return;
         coverOffPending = true;
         long behind = latencyMs(watched());
@@ -333,8 +342,7 @@ final class AdBreakIndicator {
         if (!why.contentEquals(coverWhy.getText())) coverWhy.setText(why);
         muteForCover(watched);
         tickCover();
-        main.removeCallbacks(hideRunnable);
-        main.postDelayed(hideRunnable, STALE_MS);
+        if (!coverOffPending) staleEndLater(); // (its end planned already: that one stands)
         return true;
     }
 
