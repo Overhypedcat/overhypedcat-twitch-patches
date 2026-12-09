@@ -13,7 +13,7 @@
 > - `## Screens` designs pages as trees of elements, indented two spaces per level. Rows, columns and grids lay out their children and adapt to the width; `size` is fill, fit or a share of the row or column.
 > - In a screen, `-> P5` goes to page P5, or opens it if it is a dialog, sheet or pop-up; `=> P7` sends to part P7; `-> close` closes the dialog it is on.
 
-Status: v4.6.0 released (2026-12-09); on dev (v4.7.0-dev.2, later commits unreleased): Twitch 32.4.0 and the Mor 2.0.13 to 2.1.2 port (black ad cover, break count, Ear condom with its graph, speed follower, unlock re-ask); written from the code on 2026-12-09. Supported Twitch versions: 32.4.0 and 31.8.0. Testing is on a real phone through the dev pre-release channel: Twitch's login sends a Google Play Integrity token to its login server (PassportPlayIntegrityAttestationRequest), which emulators fail.
+Status: v4.6.0 released (2026-12-09); on dev (v4.7.0-dev.3): Twitch 32.4.0 and the Mor 2.0.13 to 2.1.2 port (black ad cover, break count, Ear condom with its graph, speed follower, unlock re-ask); written from the code on 2026-12-09. Supported Twitch versions: 32.4.0 and 31.8.0. Testing is on a real phone through the dev pre-release channel: Twitch's login sends a Google Play Integrity token to its login server (PassportPlayIntegrityAttestationRequest), which emulators fail.
 
 ## Overview
 Patches for the Twitch Android app, applied with Morphe. They block the ads Twitch stitches into live streams and its banner and feed ads, take recorded songs out of a stream's sound, unlock the higher qualities Twitch offers only in some countries through the viewer's own WireGuard server, start every stream at its highest quality, and add a screen lock in full screen. Each feature is switched in the video player's Options, says what it is doing or what went wrong, and Debug mode writes a log for problem reports.
@@ -133,7 +133,7 @@ Patches for the Twitch Android app, applied with Morphe. They block the ads Twit
 - kind: page (one page, screen or window of a frontend)
 - in: P2 [Patched Twitch app]
 - does: The patches' switches in the video player's Options sheet, in every layout (a Patches row opens them in the vertical view)
-- shows: Ad blocker, Song removal, Ear condom, Quality unlock and Highest quality switches, each with a line saying what it is doing now or what went wrong (codes E1 to E7); under the ad blocker, the ad breaks blocked since install; under the Ear condom, while it is on, its graph (the loudness heard over the last 8 s on a squircle panel, the limit as a line across it, what goes over in purple; its height from its width) and its limit slider (-60 to 0 dB); a line under its switch when the stream's sound format is one it can't work on
+- shows: Ad blocker, Song removal, Ear condom, Quality unlock and Highest quality switches, each with a line saying what it is doing now or what went wrong (codes E1 to E7); under the ad blocker, the ad breaks blocked since install; under the Ear condom, while it is on, its graph (the loudness heard over the last 8 s on a squircle panel, the limit as a line across it, what goes over in purple; its height from its width) and its limit slider (-60 to 0 dB) with the limit in words beside it, as wide as its widest value so it is never cut short and the slider keeps its length while dragged; a line under its switch when the stream's sound format is one it can't work on
 - actions: Switch each feature on or off; drag the Ear condom's limit
 
 ### P16: Patch settings
