@@ -391,7 +391,8 @@ public final class PlayerOptionsSection {
         LinearLayout condomBlock = new LinearLayout(activity);
         condomBlock.setOrientation(LinearLayout.VERTICAL);
         app.morphed.extension.twitch.ui.EarCondomGraph graph = new app.morphed.extension.twitch.ui.EarCondomGraph(activity, theme);
-        LinearLayout.LayoutParams graphArea = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, theme.dp(72));
+        LinearLayout.LayoutParams graphArea = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT); // (its height from its width)
         graphArea.setMargins(side, 0, side, theme.dp(4));
         condomBlock.addView(graph, graphArea);
         condomBlock.addView(limitLine);

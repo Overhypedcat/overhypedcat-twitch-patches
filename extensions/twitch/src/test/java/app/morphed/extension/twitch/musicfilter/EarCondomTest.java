@@ -101,4 +101,22 @@ public class EarCondomTest {
         assertEquals(5, t[0]);
         EarCondomLevels.clear();
     }
+
+    @Test
+    public void onlyTheStreamHeardFeedsTheGraph() {
+        app.morphed.extension.twitch.settings.PatchSettings.setForTest(true, false);
+        app.morphed.extension.twitch.settings.PatchSettings.set(
+                app.morphed.extension.twitch.settings.PatchSettings.EAR_CONDOM, true);
+        EarCondomLevels.clear();
+        SongRemoval.Renderer renderer = new SongRemoval.Renderer(RATE, 2);
+        long[] t = new long[EarCondomLevels.KEPT];
+        double[] db = new double[EarCondomLevels.KEPT];
+        renderer.limit(new float[4800], new float[4800], 4800, 0f, false); // (a muted preview)
+        assertEquals(0, EarCondomLevels.since(Long.MIN_VALUE, t, db));
+        renderer.limit(new float[4800], new float[4800], 4800, 1f, true);
+        assertEquals(2, EarCondomLevels.since(Long.MIN_VALUE, t, db));
+        app.morphed.extension.twitch.settings.PatchSettings.set(
+                app.morphed.extension.twitch.settings.PatchSettings.EAR_CONDOM, false);
+        EarCondomLevels.clear();
+    }
 }

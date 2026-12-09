@@ -186,7 +186,7 @@ public final class SongRemoval {
         int condomDb = PatchSettings.EAR_CONDOM_DEFAULT_DB;
 
         /** The Ear condom over a block of the sound going out (after the filter), in place. */
-        void limit(float[] left, float[] right, int frames, float volume) {
+        void limit(float[] left, float[] right, int frames, float volume, boolean heard) {
             int db = PatchSettings.earCondomDb();
             if (db != condomDb) {
                 condomDb = db;
@@ -194,7 +194,8 @@ public final class SongRemoval {
             }
             boolean on = PatchSettings.earCondom();
             // (the graph's levels: only while it's on, the graph shows only then)
-            condom.process(left, right, frames, volume, on, on ? EarCondomLevels.REPORT : null);
+            // (only the stream heard: a muted preview or the last stream's player playing out isn't in the graph)
+            condom.process(left, right, frames, volume, on, on && heard ? EarCondomLevels.REPORT : null);
         }
 
         Renderer(int rate, int channels) {
@@ -390,7 +391,7 @@ public final class SongRemoval {
             state.left[f] = l;
             state.right[f] = state.channels > 1 ? out.getShort(at + 2) / 32768f : l;
         }
-        state.limit(state.left, state.right, frames, volume);
+        state.limit(state.left, state.right, frames, volume, volume > 0.001f);
         for (int f = 0; f < frames; f++) {
             int at = f * 2 * state.channels;
             if (state.channels > 1) {
@@ -473,7 +474,7 @@ public final class SongRemoval {
             state.left[f] = l;
             state.right[f] = r;
         }
-        state.limit(state.left, state.right, frames, volume(renderer)); // (last: what's heard)
+        state.limit(state.left, state.right, frames, volume(renderer), audible && thisStream); // (last: what's heard)
         for (int f = 0; f < frames; f++) {
             float l = state.left[f], r = state.right[f];
             int at = f * 2 * state.channels;
