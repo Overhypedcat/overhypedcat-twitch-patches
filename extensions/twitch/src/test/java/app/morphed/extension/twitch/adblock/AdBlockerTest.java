@@ -699,6 +699,19 @@ public class AdBlockerTest {
     }
 
     @Test
+    public void aQualitySwitchedToAfterTheAdPlayedKeepsItsAdPastTheLiveEdgeToo() {
+        for (String type : BackupStreamFinder.PLAYER_TYPES) backupHasAds(type, true);
+        blocker.process(NATIVE_1080, Playlists.media("n", 100, "llll", false));
+        blocker.process(NATIVE_1080, Playlists.media("n", 102, "llaa", true)); // (the ad played on 1080p)
+
+        // The player moves to 720p with its picture still in the ad: 720p is numbered as 1080p was, the ad kept.
+        String out = blocker.process(NATIVE_720, Playlists.media("n", 104, "aall", true));
+
+        assertTrue(out.contains("/ads/n105.ts"));
+        assertTrue(out.contains("#EXT-X-MEDIA-SEQUENCE:104"));
+    }
+
+    @Test
     public void aCopyFoundLaterFollowsOnAfterThePlayedAd() {
         for (String type : BackupStreamFinder.PLAYER_TYPES) backupHasAds(type, true);
         blocker.process(NATIVE_1080, Playlists.media("n", 100, "llll", false));

@@ -152,7 +152,7 @@ final class AdBreakIndicator {
                 // (no video to cover, audio only say: the sound still goes off, and the label or a message says so)
                 removeCover();
                 muteForCover(watched);
-                showNow("No ad-free feed, the ad plays muted", STALE_MS, true);
+                if (!showNow("No ad-free feed, the ad plays muted", STALE_MS, true)) staleEndLater();
                 return;
             }
             keepPlaying(watched);
@@ -231,7 +231,8 @@ final class AdBreakIndicator {
     void flash(String text, Runnable onShown) {
         main.post(() -> safely(() -> {
             // An ongoing break keeps its own text (its label, or the cover): it already tells the user.
-            if (cover != null || (label != null && !text.contentEquals(label.getText()))) {
+            // (an ad that plays keeps its own end too, its cover off the screen for now or not)
+            if (cover != null || playedCover || (label != null && !text.contentEquals(label.getText()))) {
                 onShown.run();
                 return;
             }
@@ -609,9 +610,16 @@ final class AdBreakIndicator {
         if (playedCover) {
             removeCover();
             hideLabel();
+            if (!coverOffPending) staleEndLater(); // (its end planned already: that one stands)
             return;
         }
         endAll();
+    }
+
+    /** All off after STALE_MS unless a poll renews it: nothing kept on (a cover, the sound off) once the polls stop. */
+    private void staleEndLater() {
+        main.removeCallbacks(hideRunnable);
+        main.postDelayed(hideRunnable, STALE_MS);
     }
 
     private void endAll() {
