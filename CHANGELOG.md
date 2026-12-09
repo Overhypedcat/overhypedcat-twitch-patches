@@ -1,3 +1,15 @@
+## [4.7.0-dev.3](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.7.0-dev.2...v4.7.0-dev.3) (2026-12-09)
+
+### Bug Fixes
+
+* Ear condom graph cut to its squircle once (no hairline at the corners), its shape made once per size; gaps in its levels logged ([dd17603](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/dd176039a5e9613306d1cc7344eaca11edca3a76))
+* Ear condom graph: only the stream heard, pauses as silence, height from width on a squircle panel, crisp limit line ([9ec018f](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/9ec018f94d3a81e14d8f3b03090cb691d2f4378e))
+* Ear condom graph's corners cut with the outside of its squircle (DST_IN under a path kept them square) ([45fd6c4](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/45fd6c42525a782a8577cf059da176d299226b97))
+
+### New Features
+
+* Ear condom graph: the stream's loudness of the last 8 s, the limit across it, what goes over in purple ([535d343](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/535d34300ee6f266afa1102ab2bb7e641c7be28a))
+
 ## [4.7.0-dev.2](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.7.0-dev.1...v4.7.0-dev.2) (2026-12-09)
 
 ### Bug Fixes
