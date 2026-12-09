@@ -66,4 +66,16 @@ public class PlayerOptionsSectionTest {
         assertEquals("\u221220 dB", PlayerOptionsSection.EarCondomLimit.words(-20));
         assertEquals("0 dB", PlayerOptionsSection.EarCondomLimit.words(0));
     }
+
+    @Test
+    public void theLimitsLabelIsAsWideAsItsWidestValue() {
+        android.graphics.Paint byLength = new android.graphics.Paint() {
+            @Override
+            public float measureText(String text) {
+                return text.length() + (text.contains("4") ? 0.5f : 0); // (a "4" wider than other digits)
+            }
+        };
+        // "−40 dB": six characters, one of them a wide 4
+        assertEquals(6.5f, PlayerOptionsSection.EarCondomLimit.widest(byLength), 0);
+    }
 }

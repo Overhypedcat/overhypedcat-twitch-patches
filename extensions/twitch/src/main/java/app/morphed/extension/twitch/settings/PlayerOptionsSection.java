@@ -361,6 +361,10 @@ public final class PlayerOptionsSection {
         limitLine.setPadding(side, 0, side, theme.dp(8));
         TextView limitText = status(activity, theme);
         limitText.setMaxLines(1);
+        limitText.setEllipsize(null);
+        // (as wide as its widest value in its own font: never cut short, and the slider keeps its length while dragged)
+        limitText.setMinWidth((int) Math.ceil(EarCondomLimit.widest(limitText.getPaint())) + theme.dp(8));
+        limitText.setGravity(Gravity.END);
         android.widget.SeekBar limit = new android.widget.SeekBar(activity);
         limit.setMax(EarCondomLimit.STEPS);
         limit.setProgress(EarCondomLimit.progressOf(PatchSettings.earCondomDb()));
@@ -542,6 +546,13 @@ public final class PlayerOptionsSection {
 
         static int dbOf(int progress) {
             return MIN_DB + Math.max(0, Math.min(STEPS, progress));
+        }
+
+        /** The width of the widest of the limit's words, in this paint. */
+        static float widest(android.graphics.Paint paint) {
+            float widest = 0;
+            for (int db = MIN_DB; db <= MAX_DB; db++) widest = Math.max(widest, paint.measureText(words(db)));
+            return widest;
         }
 
         static String words(int db) {
