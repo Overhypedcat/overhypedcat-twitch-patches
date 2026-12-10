@@ -33,4 +33,18 @@ public class InterfaceTweaksTest {
         // (deep trees indented no further than 40 levels)
         assertEquals(80 + "x 0,0 1x1".length(), InterfaceTweaks.dumpLine("x", 99, 0, 0, 1, 1, true).length());
     }
+
+    @Test
+    public void noFingerCountsAsDownBeforeAnyTouch() {
+        assertFalse(InterfaceTweaks.fingerOn(0));
+    }
+
+    @Test
+    public void aProblemClearsOnlyWhenItsCauseIsGone() {
+        InterfacePrelude.report(InterfaceTweaks.STILL_SHOWN + "chat-top-of-chat: its hiding didn't take");
+        InterfacePrelude.cleared("Home's");
+        assertTrue(InterfacePrelude.problem().startsWith(InterfaceTweaks.STILL_SHOWN));
+        InterfacePrelude.cleared(InterfaceTweaks.STILL_SHOWN);
+        assertNull(InterfacePrelude.problem());
+    }
 }

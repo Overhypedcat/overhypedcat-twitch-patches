@@ -156,6 +156,12 @@ public final class Screens implements Application.ActivityLifecycleCallbacks {
         };
         root.getViewTreeObserver().addOnGlobalLayoutListener(listener);
         if (main) {
+            try {
+                InterfaceTweaks.watchFinger(activity); // (before Home shows: a finger already down counts)
+            } catch (Throwable t) {
+                Log.e(App.TAG, "Touches couldn't be followed", t);
+                DebugLog.log("Interface: touches couldn't be followed: " + t);
+            }
             // (every pass, not at most every SCAN_GAP_MS: what's hidden mustn't show before it goes)
             root.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
                 try {

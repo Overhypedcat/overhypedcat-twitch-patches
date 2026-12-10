@@ -48,11 +48,16 @@ public final class InterfacePrelude {
 
     /** How long React Native's JS thread is held at most for Twitch's script to be queued behind this one. */
     static final long HOLD_MS = 5000;
+    /** How long the hold has at most to reach React Native's JS thread (it waits behind work queued earlier). */
+    static final long PARK_MS = 2000;
+    /** Restarts made here count as starts of Home for this long. */
+    static final long RESTART_MS = 30_000;
+    static final String SLOW = "Twitch's screens didn't load within " + HOLD_MS / 1000 + " s";
 
     /** React Native's hosts, each with the rules it last started with ("" for none): what a change restarts. */
     private static final Map<Object, String> HOSTS = new WeakHashMap<>();
-    /** The hosts restarted here: their next start is a start of Home again. */
-    private static final Set<Object> RESTARTING = java.util.Collections.newSetFromMap(new WeakHashMap<>());
+    /** The hosts restarted here, and when: their next start (soon after) is a start of Home again. */
+    private static final Map<Object, Long> RESTARTING = new WeakHashMap<>();
     /** Each instance's hold on its JS thread, let go once Twitch's script is queued (loaded). */
     private static final Map<Object, CountDownLatch> HOLDS = new WeakHashMap<>();
     /** The exact test ids the last start left out, and when it started: what InterfaceTweaks checks are gone. */
@@ -82,26 +87,27 @@ public final class InterfacePrelude {
             Object host = host(reactInstance);
             boolean home;
             synchronized (HOSTS) {
-                home = !started || (host != null && RESTARTING.remove(host));
+                Long restarted = host == null ? null : RESTARTING.remove(host);
+                home = !started || (restarted != null && SystemClock.uptimeMillis() - restarted < RESTART_MS);
                 started = true;
             }
             if (home) InterfaceTweaks.newStart(); // (Home opens on its first tab again)
             List<String[]> rules = on();
             boolean debug = DebugMode.isOn(context);
-            if (host == null) {
-                problem = "Twitch's screens weren't found, a change applies when Twitch starts again";
-            } else {
-                started(host, key(rules));
-            }
+            if (host == null) problem = "Twitch's screens weren't found, a change applies when Twitch starts again";
             startedAt = SystemClock.uptimeMillis();
             leftOut = exactIds(rules);
-            if (rules.isEmpty() && !debug) return; // (nothing to do: Twitch's script runs as it is)
+            if (rules.isEmpty() && !debug) {
+                if (host != null) started(host, key(rules));
+                return; // (nothing to do: Twitch's script runs as it is)
+            }
             File file = write(context, script(rules, debug));
             hold(reactInstance);
             // (private in the app: React Native's own Java calls it, this goes past that)
             Method run = reactInstance.getClass().getDeclaredMethod("loadJSBundleFromFile", String.class, String.class);
             run.setAccessible(true);
             run.invoke(reactInstance, file.getAbsolutePath(), SOURCE_URL);
+            if (host != null) started(host, key(rules));
             DebugLog.log("Interface: script loaded (" + rules.size() + " changes on)");
         } catch (Throwable t) {
             loaded(reactInstance);
@@ -121,21 +127,27 @@ public final class InterfacePrelude {
             hold = HOLDS.remove(reactInstance);
         }
         if (hold != null) hold.countDown();
+        if (SLOW.equals(problem)) problem = null; // (it did load, late)
     }
 
-    /** Holds the instance's JS thread (at most HOLD_MS) until loaded. */
-    private static void hold(Object reactInstance) throws ReflectiveOperationException {
+    /**
+     * Holds the instance's JS thread (at most HOLD_MS) until loaded; returns once the hold runs there. React Native's
+     * scheduler runs what's queued to it in one go until none is left: queued before the hold runs, this script would
+     * run in that go, ahead of the hold; queued after, it waits behind it.
+     */
+    private static void hold(Object reactInstance) throws ReflectiveOperationException, InterruptedException {
         Object queues = fieldOfType(reactInstance, "ReactQueueConfiguration");
         if (queues == null) throw new IllegalStateException("React Native's queues weren't found");
         Object js = queues.getClass().getMethod("getJSQueueThread").invoke(queues);
-        CountDownLatch hold = new CountDownLatch(1);
+        CountDownLatch hold = new CountDownLatch(1), parked = new CountDownLatch(1);
         synchronized (HOLDS) {
             HOLDS.put(reactInstance, hold);
         }
         Runnable wait = () -> {
+            parked.countDown();
             try {
                 if (!hold.await(HOLD_MS, TimeUnit.MILLISECONDS)) {
-                    problem = "Twitch's screens took over " + HOLD_MS / 1000 + " s to load";
+                    problem = SLOW;
                     DebugLog.log("Interface: " + problem);
                 }
             } catch (InterruptedException e) {
@@ -143,6 +155,9 @@ public final class InterfacePrelude {
             }
         };
         js.getClass().getMethod("runOnQueue", Runnable.class).invoke(js, wait);
+        if (!parked.await(PARK_MS, TimeUnit.MILLISECONDS)) {
+            throw new IllegalStateException("React Native's JS thread was busy for over " + PARK_MS / 1000 + " s, the changes wait for the next start");
+        }
     }
 
     /** The script in a file of its own content's name: a file being read is never written over. */
@@ -150,7 +165,7 @@ public final class InterfacePrelude {
         byte[] bytes = script.getBytes(StandardCharsets.UTF_8);
         File file = new File(context.getCacheDir(), "morphed-interface-" + Integer.toHexString(script.hashCode()) + ".js");
         if (file.length() == bytes.length) return file;
-        File part = new File(file.getPath() + ".part");
+        File part = new File(file.getPath() + "." + Thread.currentThread().getId() + ".part"); // (each start its own)
         try (FileOutputStream out = new FileOutputStream(part)) {
             out.write(bytes);
         }
@@ -172,6 +187,12 @@ public final class InterfacePrelude {
     }
 
     /** InterfaceTweaks found something wrong on a screen: shown until React Native starts again. */
+    /** What InterfaceTweaks reported starting with this is gone again. */
+    static void cleared(String start) {
+        String now = problem;
+        if (now != null && now.startsWith(start)) problem = null;
+    }
+
     static void report(String what) {
         if (what.equals(problem)) return;
         problem = what;
@@ -195,7 +216,7 @@ public final class InterfacePrelude {
                 if (started.getValue().equals(wanted)) continue;
                 Object host = started.getKey();
                 try {
-                    RESTARTING.add(host);
+                    RESTARTING.put(host, SystemClock.uptimeMillis());
                     host.getClass().getMethod("reload", String.class).invoke(host, "Interface changes");
                     restarted++;
                 } catch (Throwable t) {

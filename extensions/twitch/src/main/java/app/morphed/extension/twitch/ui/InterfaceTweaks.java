@@ -32,6 +32,10 @@ public final class InterfaceTweaks {
 
     private static volatile long followFrom = -1;
     private static volatile boolean fingerDown;
+    private static volatile long touchedAt;
+    /** A finger "down" without a touch for this long has gone (its lift went elsewhere, to a lock's shield say). */
+    static final long FINGER_MS = 3_000;
+    static final String STILL_SHOWN = "Twitch still shows ";
     private static int testIdKey = -1;
     private static long lastCheck;
 
@@ -64,7 +68,9 @@ public final class InterfaceTweaks {
         Found found = new Found(check ? leftOut : java.util.Collections.<String>emptySet());
         find(activity, root, found);
         if (found.stillShown != null) {
-            InterfacePrelude.report("Twitch still shows " + found.stillShown + ": its hiding didn't take");
+            InterfacePrelude.report(STILL_SHOWN + found.stillShown + ": its hiding didn't take");
+        } else if (check) {
+            InterfacePrelude.cleared(STILL_SHOWN);
         }
         if (follow) pickFollowing(activity, found);
     }
@@ -110,8 +116,7 @@ public final class InterfaceTweaks {
             }
             return;
         }
-        watchFinger(activity);
-        if (found.stream || fingerDown) return; // (on a later pass, within the window)
+        if (found.stream || fingerOn(SystemClock.uptimeMillis())) return; // (on a later pass, within the window)
         followFrom = -1;
         View tab = found.tab;
         if (tab.isSelected()) return;
@@ -134,8 +139,12 @@ public final class InterfaceTweaks {
         }
     }
 
-    /** Follows whether a finger is on the activity's window (its touches pass through, untouched). */
-    private static void watchFinger(Activity activity) {
+    static boolean fingerOn(long now) {
+        return fingerDown && now - touchedAt < FINGER_MS;
+    }
+
+    /** Follows whether a finger is on an activity's window, from its first pass (touches pass through, untouched). */
+    static void watchFinger(Activity activity) {
         Window window = activity.getWindow();
         View decor = window.getDecorView();
         if (decor.getTag(FINGER_KEY) != null) return;
@@ -145,6 +154,7 @@ public final class InterfaceTweaks {
                 new Class<?>[]{Window.Callback.class}, (proxy, method, args) -> {
                     if ("dispatchTouchEvent".equals(method.getName()) && args != null && args[0] instanceof MotionEvent) {
                         int action = ((MotionEvent) args[0]).getActionMasked();
+                        touchedAt = SystemClock.uptimeMillis();
                         if (action == MotionEvent.ACTION_DOWN) fingerDown = true;
                         else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) fingerDown = false;
                     }
