@@ -76,4 +76,84 @@ public class InterfacePreludeTest {
         assertEquals("'a\\'b\\\\c'", InterfacePrelude.quote("a'b\\c"));
         assertEquals("'x\\u000ay\\u00e9'", InterfacePrelude.quote("x\nyé"));
     }
+
+    /** As React Native runs it: Metro's define set after it, modules made, elements created through React and JSX. */
+    @Test
+    public void theScriptLeavesOutTheElementsOfTheSwitchesOn() {
+        PatchSettings.setForTest(true, false);
+        try {
+            PatchSettings.set(PatchSettings.HIDE_CHAT_TOP, true);
+            PatchSettings.set(PatchSettings.HIDE_CELEBRATIONS, true);
+            String result = run(InterfacePrelude.script(InterfacePrelude.on(), true), String.join("\n",
+                    "var mods={};function define(f,id){mods[id]={f:f};}",
+                    "function req(id){var m=mods[id];if(!m.e){var mo={exports:{}};m.f(globalThis,req,null,null,mo,mo.exports,[]);m.e=mo.exports;}return m.e;}",
+                    "globalThis.__d=define;",
+                    // the JSX runtime; React, its exports replaced in its factory; a frozen look-alike
+                    "__d(function(g,r,d,a,module,exports){exports.jsx=function(t,p){return {t:t,p:p};};exports.jsxs=exports.jsx;},1);",
+                    "__d(function(g,r,d,a,module){module.exports={createElement:function(t,c){return {t:t,c:c};},cloneElement:function(){},Component:function(){}};},2);",
+                    "__d(function(g,r,d,a,module){module.exports=Object.freeze({jsx:function(){return 'frozen';},jsxs:function(){}});},3);",
+                    "var j=req(1),R=req(2),F=req(3);",
+                    "__d(function(g,r,d,a,module){module.exports=j;},4);req(4);", // (the same exports seen again: wrapped once)
+                    "var out=[j.jsx('View',{testID:'chat-top-of-chat'}),j.jsxs('View',{testID:'chat-message-region'}),",
+                    "  j.jsx('View',{testID:'onscreen-celebration-layer'}),j.jsx('View',{testID:'chat-message-effect-cosmic-abyss-video'}),",
+                    "  R.createElement('View',{testID:'chat-top-banner-carousel'}),R.createElement('View',null),j.jsx('View',{}),",
+                    "  j.jsx('Text',{testID:'feed-shelf-content'}),F.jsx('View',{testID:'chat-top-of-chat'})];",
+                    "out.map(function(e){return e===null?'-':(typeof e==='string'?e:e.t);}).join(',')+'|'+(j.jsx.__morphed===true)+'|'+logs.length"));
+            String[] parts = result.split("\\|");
+            // left out: the banners and the celebrations; kept: chat, elements without a test id, the stories (off)
+            assertEquals("-,View,-,-,-,View,View,Text,frozen", parts[0]);
+            assertEquals("true", parts[1]);
+        } finally {
+            PatchSettings.setForTest(true, false);
+        }
+    }
+
+    private static String run(String script, String then) {
+        org.mozilla.javascript.Context js = org.mozilla.javascript.Context.enter();
+        try {
+            js.setLanguageVersion(org.mozilla.javascript.Context.VERSION_ES6);
+            org.mozilla.javascript.Scriptable scope = js.initStandardObjects();
+            js.evaluateString(scope, "var globalThis=this;var logs=[];this.nativeLoggingHook=function(m){logs.push(m);};",
+                    "setup", 1, null);
+            js.evaluateString(scope, script, InterfacePrelude.SOURCE_URL, 1, null);
+            return org.mozilla.javascript.Context.toString(js.evaluateString(scope, then, "twitch", 1, null));
+        } finally {
+            org.mozilla.javascript.Context.exit();
+        }
+    }
+
+    /** A React Native host: counts its restarts. */
+    public static final class Host {
+        public int reloads;
+
+        public Object reload(String reason) {
+            reloads++;
+            return null;
+        }
+    }
+
+    @Test
+    public void closingThePageRestartsOnlyTheHostsThatStartedWithOtherSwitches() {
+        PatchSettings.setForTest(true, false);
+        try {
+            PatchSettings.set(PatchSettings.HIDE_STORIES, true);
+            Host same = new Host(), other = new Host();
+            InterfacePrelude.started(same, InterfacePrelude.key(InterfacePrelude.on()));
+            InterfacePrelude.started(other, "");
+            InterfacePrelude.applyChanges();
+            assertEquals(0, same.reloads);
+            assertEquals(1, other.reloads);
+        } finally {
+            PatchSettings.setForTest(true, false);
+        }
+    }
+
+    @Test
+    public void keysAndExactIdsFollowTheRules() {
+        List<String[]> rules = List.of(InterfacePrelude.RULES);
+        assertEquals("", InterfacePrelude.key(Collections.emptyList()));
+        assertTrue(InterfacePrelude.exactIds(rules).contains("chat-top-of-chat"));
+        assertFalse("only exact ids", InterfacePrelude.exactIds(rules).contains("celebration"));
+        assertEquals("IllegalStateException: no", InterfacePrelude.describe(new IllegalStateException("no")));
+    }
 }

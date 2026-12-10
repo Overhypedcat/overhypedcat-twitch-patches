@@ -37,7 +37,10 @@ file holds what is specific to this project.
   React test ids as the view tag `react_test_id`; uiautomator shows them as resource-id (it only dumps with the video
   paused). Debug mode logs the test id tree of a screen, and each test id once as it is first drawn.
 - In-flow RN views can't be hidden natively without a gap (Yoga keeps their space): `ui/InterfacePrelude` loads a
-  JS script before the bundle (hook in `ReactInstance.loadJSBundle`) that drops elements by test id.
+  JS script before the bundle (hook in `ReactInstance.loadJSBundle`, patch `ui/InterfacePatch.kt`) that drops elements
+  by test id. React Native flushes its start-up buffer after the first script it runs, so the JS thread is held from
+  the hook until the method's end (Twitch's bundle queued); without that, buffered calls could reach JS before the
+  bundle registered its modules.
 
 ## Testing on the phone
 

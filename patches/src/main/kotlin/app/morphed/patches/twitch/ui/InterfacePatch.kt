@@ -3,8 +3,10 @@ package app.morphed.patches.twitch.ui
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.bytecodePatch
+import com.android.tools.smali.dexlib2.Opcode
 import app.morphed.patches.twitch.settings.PatchSettingsGroup
 import app.morphed.patches.twitch.settings.SettingsAccountGroupFingerprint
+import app.morphed.patches.twitch.settings.checkNoJumpTo
 import app.morphed.patches.twitch.settings.patchSettingsPatch
 import app.morphed.patches.twitch.shared.Constants.COMPATIBILITY_TWITCH
 
@@ -28,11 +30,19 @@ val interfacePatch = bytecodePatch(
     dependsOn(patchSettingsPatch)
 
     execute {
-        // The script that leaves out what's switched off, loaded before Twitch's own each time React Native starts.
-        ReactInstanceLoadJSBundleFingerprint.method.addInstruction(
-            0,
-            "invoke-static/range { p0 .. p0 }, $PRELUDE_CLASS->load(Ljava/lang/Object;)V",
-        )
+        // The script that leaves out what's switched off, loaded before Twitch's own each time React Native starts;
+        // React Native's JS thread is held from there until Twitch's is queued too, before each return.
+        ReactInstanceLoadJSBundleFingerprint.method.apply {
+            val returns = implementation!!.instructions.withIndex()
+                .filter { it.value.opcode == Opcode.RETURN_VOID }.map { it.index }
+            check(returns.isNotEmpty()) { "$definingClass->$name has no return" }
+            // (a jump straight to a return would pass the call by)
+            returns.forEach { checkNoJumpTo(this, it, "the Interface script's end") }
+            for (index in returns.reversed()) {
+                addInstruction(index, "invoke-static/range { p0 .. p0 }, $PRELUDE_CLASS->loaded(Ljava/lang/Object;)V")
+            }
+            addInstruction(0, "invoke-static/range { p0 .. p0 }, $PRELUDE_CLASS->load(Ljava/lang/Object;)V")
+        }
 
         // Its row, last in the Patch settings group.
         check(PatchSettingsGroup.insertAt >= 0) { "The Patch settings group wasn't added; the Interface row needs it" }

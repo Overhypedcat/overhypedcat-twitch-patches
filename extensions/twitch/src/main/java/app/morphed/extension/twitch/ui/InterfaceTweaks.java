@@ -6,60 +6,115 @@ import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
+
+import java.lang.reflect.Proxy;
+import java.util.Set;
 
 import app.morphed.extension.twitch.App;
 import app.morphed.extension.twitch.patches.DebugLog;
 import app.morphed.extension.twitch.settings.PatchSettings;
 
 /**
- * The Interface page's change made on the views of Twitch's React Native screens (InterfacePrelude makes the others
- * before layout): Home's Following tab picked once a start, found by its test id on a layout pass of a screen.
+ * The Interface page's work on the views of Twitch's React Native screens (InterfacePrelude leaves elements out before
+ * layout): Home's Following tab picked at each start of React Native's screens, and a check that what's left out
+ * is gone; found by their test ids on layout passes of a screen.
  */
 public final class InterfaceTweaks {
     static final String FOLLOWING_TAB = "feed-tabs-following";
+    static final String TABS = "feed-tabs-bar";
+    /** A stream's screen: when one shows, Home is under it and takes no tap. */
+    static final String STREAM_PREFIX = "theatre-";
+    /** How long after a start Home's Following tab is picked: a later visit to Home is the viewer's own. */
+    static final long FOLLOW_WINDOW_MS = 15_000;
+    /** How often what's left out is looked for on a screen. */
+    static final long CHECK_GAP_MS = 5_000;
 
-    private static volatile boolean followingPicked;
+    private static volatile long followFrom = -1;
+    private static volatile boolean fingerDown;
     private static int testIdKey = -1;
+    private static long lastCheck;
 
     private InterfaceTweaks() {
     }
 
     /** React Native's screens start (the app's start, or their restart after a change): Following is picked again. */
     static void newStart() {
-        followingPicked = false;
+        followFrom = SystemClock.uptimeMillis();
     }
 
     /** A layout pass of a screen's window. */
     public static void apply(Activity activity, View root) {
         dumpNow(activity, root);
-        if (followingPicked || !InterfacePrelude.patched() || !PatchSettings.get(PatchSettings.OPEN_FOLLOWING)) return;
-        View tab = find(activity, root, FOLLOWING_TAB);
-        if (tab != null) pickFollowing(tab);
+        if (!InterfacePrelude.patched()) return;
+        long now = SystemClock.uptimeMillis();
+        boolean follow = followFrom >= 0 && PatchSettings.get(PatchSettings.OPEN_FOLLOWING);
+        if (follow && now - followFrom > FOLLOW_WINDOW_MS) {
+            followFrom = -1; // (not shown in time: the app opened elsewhere, a stream say; nothing to pick)
+            follow = false;
+        }
+        Set<String> leftOut = InterfacePrelude.leftOutNow();
+        boolean check = !leftOut.isEmpty() && now - lastCheck >= CHECK_GAP_MS;
+        if (!follow && !check) return;
+        if (testId(activity, root) == null && testIdKey == 0) {
+            InterfacePrelude.report("Twitch's screens have no test ids in this version");
+            return;
+        }
+        if (check) lastCheck = now;
+        Found found = new Found(check ? leftOut : java.util.Collections.<String>emptySet());
+        find(activity, root, found);
+        if (found.stillShown != null) {
+            InterfacePrelude.report("Twitch still shows " + found.stillShown + ": its hiding didn't take");
+        }
+        if (follow) pickFollowing(activity, found);
     }
 
-    /** The first view with a test id, or null. */
-    static View find(Context context, View view, String id) {
-        if (id.equals(testId(context, view))) return view;
-        if (!(view instanceof ViewGroup)) return null;
-        ViewGroup group = (ViewGroup) view;
-        for (int i = 0; i < group.getChildCount(); i++) {
-            View found = find(context, group.getChildAt(i), id);
-            if (found != null) return found;
+    /** What a walk of a screen found. */
+    static final class Found {
+        final Set<String> leftOut;
+        View tab;
+        boolean tabs, stream;
+        String stillShown;
+
+        Found(Set<String> leftOut) {
+            this.leftOut = leftOut;
         }
-        return null;
+
+        /** A view's test id seen (shown: on screen, with a size). */
+        void saw(String id, View view, boolean shown) {
+            if (!shown) return;
+            if (id.equals(FOLLOWING_TAB)) tab = view;
+            else if (id.equals(TABS)) tabs = true;
+            else if (id.startsWith(STREAM_PREFIX)) stream = true;
+            if (stillShown == null && leftOut.contains(id)) stillShown = id;
+        }
+    }
+
+    private static void find(Context context, View view, Found found) {
+        String id = testId(context, view);
+        if (id != null) found.saw(id, view, view.isShown() && view.getWidth() > 0 && view.getHeight() > 0);
+        if (!(view instanceof ViewGroup)) return;
+        ViewGroup group = (ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) find(context, group.getChildAt(i), found);
     }
 
     /**
-     * Home's Following tab, picked once a start (the app opens on Home; a later visit is the viewer's own): a tap
-     * on it, as React Native takes taps (its tabs take no clicks).
+     * Home's Following tab, picked once a start: a tap on it, as React Native takes taps (its tabs take no clicks);
+     * only on Home itself (no stream's screen over it) and not while a finger is on the screen.
      */
-    private static void pickFollowing(View tab) {
-        if (!tab.isShown() || tab.getWidth() == 0 || tab.getHeight() == 0) return;
-        followingPicked = true; // (one try: it's there)
-        if (tab.isSelected()) {
-            DebugLog.log("Interface: already on Following");
+    private static void pickFollowing(Activity activity, Found found) {
+        if (found.tab == null) {
+            if (found.tabs) {
+                followFrom = -1;
+                InterfacePrelude.report("Home's Following tab wasn't found");
+            }
             return;
         }
+        watchFinger(activity);
+        if (found.stream || fingerDown) return; // (on a later pass, within the window)
+        followFrom = -1;
+        View tab = found.tab;
+        if (tab.isSelected()) return;
         int[] at = new int[2];
         tab.getLocationInWindow(at);
         float x = at[0] + tab.getWidth() / 2f, y = at[1] + tab.getHeight() / 2f;
@@ -68,14 +123,41 @@ public final class InterfaceTweaks {
         MotionEvent press = MotionEvent.obtain(down, down, MotionEvent.ACTION_DOWN, x, y, 0);
         MotionEvent release = MotionEvent.obtain(down, down + 50, MotionEvent.ACTION_UP, x, y, 0);
         try {
-            boolean taken = window.dispatchTouchEvent(press) & window.dispatchTouchEvent(release);
-            DebugLog.log(taken ? "Interface: opened on Following"
-                    : "Interface: Home didn't take the tap on Following; the app stays on its own first tab");
+            if (window.dispatchTouchEvent(press) & window.dispatchTouchEvent(release)) {
+                DebugLog.log("Interface: opened on Following");
+            } else {
+                InterfacePrelude.report("Home didn't take the tap on its Following tab");
+            }
         } finally {
             press.recycle();
             release.recycle();
         }
     }
+
+    /** Follows whether a finger is on the activity's window (its touches pass through, untouched). */
+    private static void watchFinger(Activity activity) {
+        Window window = activity.getWindow();
+        View decor = window.getDecorView();
+        if (decor.getTag(FINGER_KEY) != null) return;
+        decor.setTag(FINGER_KEY, Boolean.TRUE);
+        Window.Callback original = window.getCallback();
+        window.setCallback((Window.Callback) Proxy.newProxyInstance(Window.Callback.class.getClassLoader(),
+                new Class<?>[]{Window.Callback.class}, (proxy, method, args) -> {
+                    if ("dispatchTouchEvent".equals(method.getName()) && args != null && args[0] instanceof MotionEvent) {
+                        int action = ((MotionEvent) args[0]).getActionMasked();
+                        if (action == MotionEvent.ACTION_DOWN) fingerDown = true;
+                        else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) fingerDown = false;
+                    }
+                    try {
+                        return method.invoke(original, args);
+                    } catch (java.lang.reflect.InvocationTargetException e) {
+                        throw e.getCause();
+                    }
+                }));
+    }
+
+    /** A key for our tag on a window's root view (an id-like constant outside the app's own ids). */
+    private static final int FINGER_KEY = 0x7e000110;
 
     /** The test id React Native gives a view (a tag), or null: how Twitch's React Native screens are found. */
     static String testId(Context context, View view) {

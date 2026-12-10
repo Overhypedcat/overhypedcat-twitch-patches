@@ -1,16 +1,20 @@
 package app.morphed.extension.twitch.ui;
 
 import android.content.Context;
+import android.os.SystemClock;
 import android.util.Log;
 
 import java.io.File;
 import java.io.FileOutputStream;
-import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Iterator;
+import java.util.Map;
+import java.util.Set;
+import java.util.WeakHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.List;
 
 import app.morphed.extension.twitch.App;
@@ -42,84 +46,191 @@ public final class InterfacePrelude {
     /** How many test ids debug mode logs at most a start (rows' ids carry channel names: no end otherwise). */
     static final int SEEN_MAX = 3000;
 
-    /** React Native's hosts seen starting, for a reload; and the script each last started with. */
-    private static final List<WeakReference<Object>> HOSTS = new ArrayList<>();
-    private static volatile String loaded;
+    /** How long React Native's JS thread is held at most for Twitch's script to be queued behind this one. */
+    static final long HOLD_MS = 5000;
+
+    /** React Native's hosts, each with the rules it last started with ("" for none): what a change restarts. */
+    private static final Map<Object, String> HOSTS = new WeakHashMap<>();
+    /** The hosts restarted here: their next start is a start of Home again. */
+    private static final Set<Object> RESTARTING = java.util.Collections.newSetFromMap(new WeakHashMap<>());
+    /** Each instance's hold on its JS thread, let go once Twitch's script is queued (loaded). */
+    private static final Map<Object, CountDownLatch> HOLDS = new WeakHashMap<>();
+    /** The exact test ids the last start left out, and when it started: what InterfaceTweaks checks are gone. */
+    private static volatile Set<String> leftOut = java.util.Collections.emptySet();
+    private static volatile long startedAt;
     /** Whether the Interface patch is in (it calls load): without it, nothing here or in InterfaceTweaks acts. */
     private static volatile boolean patched;
-    /** Why the last start couldn't take the script, or null: shown on the Interface page until a start takes it. */
+    private static boolean started;
+    /** What went wrong, or null: shown on the Interface row until the next start of React Native. */
     private static volatile String problem;
 
     private InterfacePrelude() {
     }
 
     /**
-     * React Native begins loading Twitch's script (ReactInstance.loadJSBundle): this one goes first. Never throws:
-     * a failure leaves Twitch's screens as they are and says why on the Interface page.
+     * React Native begins loading Twitch's script (the start of ReactInstance.loadJSBundle): this one goes first.
+     * React Native lets go of the calls it buffered until a script ran as soon as the first one has: its JS thread is
+     * held until Twitch's script is queued too (loaded, at the method's end), so they reach Twitch's. Never throws: a
+     * failure leaves Twitch's screens as they are and says why on the Interface row.
      */
     public static void load(Object reactInstance) {
         patched = true;
-        InterfaceTweaks.newStart(); // (React Native's screens start over: Home opens on its first tab again)
+        problem = null;
         try {
-            remember(host(reactInstance));
-            String script = script(on(), DebugMode.isOn(App.application()));
             Context context = App.application();
             if (context == null) throw new IllegalStateException("no app context");
-            File file = new File(context.getCacheDir(), SOURCE_URL);
-            try (FileOutputStream out = new FileOutputStream(file)) {
-                out.write(script.getBytes(StandardCharsets.UTF_8));
+            Object host = host(reactInstance);
+            boolean home;
+            synchronized (HOSTS) {
+                home = !started || (host != null && RESTARTING.remove(host));
+                started = true;
             }
+            if (home) InterfaceTweaks.newStart(); // (Home opens on its first tab again)
+            List<String[]> rules = on();
+            boolean debug = DebugMode.isOn(context);
+            if (host == null) {
+                problem = "Twitch's screens weren't found, a change applies when Twitch starts again";
+            } else {
+                started(host, key(rules));
+            }
+            startedAt = SystemClock.uptimeMillis();
+            leftOut = exactIds(rules);
+            if (rules.isEmpty() && !debug) return; // (nothing to do: Twitch's script runs as it is)
+            File file = write(context, script(rules, debug));
+            hold(reactInstance);
             // (private in the app: React Native's own Java calls it, this goes past that)
             Method run = reactInstance.getClass().getDeclaredMethod("loadJSBundleFromFile", String.class, String.class);
             run.setAccessible(true);
             run.invoke(reactInstance, file.getAbsolutePath(), SOURCE_URL);
-            loaded = script;
-            if (problem != null) DebugLog.log("Interface: script loaded again");
-            problem = null;
-            DebugLog.log("Interface: script loaded (" + on().size() + " changes on)");
+            DebugLog.log("Interface: script loaded (" + rules.size() + " changes on)");
         } catch (Throwable t) {
+            loaded(reactInstance);
+            leftOut = java.util.Collections.emptySet();
             Throwable cause = t instanceof java.lang.reflect.InvocationTargetException && t.getCause() != null
                     ? t.getCause() : t;
-            problem = cause.getClass().getSimpleName() + (cause.getMessage() == null ? "" : ": " + cause.getMessage());
+            problem = "Twitch's screens couldn't take the changes: " + describe(cause);
             Log.e(App.TAG, "Interface script failed", cause);
-            DebugLog.log("Interface: script failed: " + problem);
+            DebugLog.log("Interface: " + problem);
         }
+    }
+
+    /** Twitch's script is queued (the end of ReactInstance.loadJSBundle): React Native's JS thread goes on. */
+    public static void loaded(Object reactInstance) {
+        CountDownLatch hold;
+        synchronized (HOLDS) {
+            hold = HOLDS.remove(reactInstance);
+        }
+        if (hold != null) hold.countDown();
+    }
+
+    /** Holds the instance's JS thread (at most HOLD_MS) until loaded. */
+    private static void hold(Object reactInstance) throws ReflectiveOperationException {
+        Object queues = fieldOfType(reactInstance, "ReactQueueConfiguration");
+        if (queues == null) throw new IllegalStateException("React Native's queues weren't found");
+        Object js = queues.getClass().getMethod("getJSQueueThread").invoke(queues);
+        CountDownLatch hold = new CountDownLatch(1);
+        synchronized (HOLDS) {
+            HOLDS.put(reactInstance, hold);
+        }
+        Runnable wait = () -> {
+            try {
+                if (!hold.await(HOLD_MS, TimeUnit.MILLISECONDS)) {
+                    problem = "Twitch's screens took over " + HOLD_MS / 1000 + " s to load";
+                    DebugLog.log("Interface: " + problem);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        };
+        js.getClass().getMethod("runOnQueue", Runnable.class).invoke(js, wait);
+    }
+
+    /** The script in a file of its own content's name: a file being read is never written over. */
+    private static File write(Context context, String script) throws java.io.IOException {
+        byte[] bytes = script.getBytes(StandardCharsets.UTF_8);
+        File file = new File(context.getCacheDir(), "morphed-interface-" + Integer.toHexString(script.hashCode()) + ".js");
+        if (file.length() == bytes.length) return file;
+        File part = new File(file.getPath() + ".part");
+        try (FileOutputStream out = new FileOutputStream(part)) {
+            out.write(bytes);
+        }
+        if (!part.renameTo(file)) throw new java.io.IOException("couldn't write " + file.getName());
+        return file;
+    }
+
+    static String describe(Throwable t) {
+        return t.getClass().getSimpleName() + (t.getMessage() == null ? "" : ": " + t.getMessage());
     }
 
     public static boolean patched() {
         return patched;
     }
 
-    /** Why the Interface changes on React Native's screens couldn't be made at the last start, or null. */
+    /** What went wrong with the Interface changes since React Native last started, or null. */
     public static String problem() {
         return problem;
     }
 
+    /** InterfaceTweaks found something wrong on a screen: shown until React Native starts again. */
+    static void report(String what) {
+        if (what.equals(problem)) return;
+        problem = what;
+        DebugLog.log("Interface: " + what);
+    }
+
+    /** The exact test ids left out by the last start, once it has had time to draw (else none). */
+    static Set<String> leftOutNow() {
+        return SystemClock.uptimeMillis() - startedAt < 3000 ? java.util.Collections.<String>emptySet() : leftOut;
+    }
+
     /**
-     * The Interface page closed: if the switches now make a different script than React Native started with, its
-     * screens restart with the new one (Twitch's own reload).
+     * The Interface page closed: each of React Native's hosts that started with other rules than the switches make
+     * now restarts (Twitch's own reload), so its screens start with them.
      */
     public static void applyChanges() {
-        String wanted = script(on(), DebugMode.isOn(App.application()));
-        if (loaded == null || wanted.equals(loaded)) return;
-        int reloaded = 0;
+        String wanted = key(on());
+        int restarted = 0;
         synchronized (HOSTS) {
-            for (Iterator<WeakReference<Object>> it = HOSTS.iterator(); it.hasNext(); ) {
-                Object host = it.next().get();
-                if (host == null) {
-                    it.remove();
-                    continue;
-                }
+            for (Map.Entry<Object, String> started : new ArrayList<>(HOSTS.entrySet())) {
+                if (started.getValue().equals(wanted)) continue;
+                Object host = started.getKey();
                 try {
+                    RESTARTING.add(host);
                     host.getClass().getMethod("reload", String.class).invoke(host, "Interface changes");
-                    reloaded++;
+                    restarted++;
                 } catch (Throwable t) {
-                    problem = "Twitch's screens couldn't restart: " + t;
-                    Log.e(App.TAG, "React Native reload failed", t);
+                    RESTARTING.remove(host);
+                    Throwable cause = t.getCause() != null ? t.getCause() : t;
+                    problem = "Twitch's screens couldn't restart: " + describe(cause);
+                    Log.e(App.TAG, "React Native reload failed", cause);
                 }
             }
         }
-        DebugLog.log("Interface: changes made, " + reloaded + " React Native screens restarted");
+        if (restarted > 0) DebugLog.log("Interface: changes made, " + restarted + " React Native hosts restarted");
+    }
+
+    /** A host started with these rules. */
+    static void started(Object host, String key) {
+        synchronized (HOSTS) {
+            HOSTS.put(host, key);
+        }
+    }
+
+    /** The rules' settings, as one string: two starts with the same are alike. */
+    static String key(List<String[]> rules) {
+        StringBuilder key = new StringBuilder();
+        for (String[] rule : rules) key.append(rule[0]).append(',');
+        return key.toString();
+    }
+
+    static Set<String> exactIds(List<String[]> rules) {
+        Set<String> ids = new java.util.HashSet<>();
+        for (String[] rule : rules) {
+            for (int i = 1; i < rule.length; i++) {
+                if (rule[i].charAt(0) == '=') ids.add(rule[i].substring(1));
+            }
+        }
+        return ids;
     }
 
     /** The rules of the switches that are on. */
@@ -194,20 +305,5 @@ public final class InterfacePrelude {
             }
         }
         return null;
-    }
-
-    private static void remember(Object host) {
-        if (host == null) {
-            DebugLog.log("Interface: React Native's host not found; a change of the switches applies at the next start");
-            return;
-        }
-        synchronized (HOSTS) {
-            for (Iterator<WeakReference<Object>> it = HOSTS.iterator(); it.hasNext(); ) {
-                Object known = it.next().get();
-                if (known == null) it.remove();
-                else if (known == host) return;
-            }
-            HOSTS.add(new WeakReference<>(host));
-        }
     }
 }
