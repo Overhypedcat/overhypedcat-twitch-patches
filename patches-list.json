@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "4.8.0",
+  "version": "4.9.0-dev.1",
   "patches": [
     {
       "name": "Block ad servers",
@@ -168,7 +168,7 @@
     },
     {
       "name": "Patch settings",
-      "description": "Adds a Patch settings group to the app's Settings (VPN servers for the quality unlock, and Debug mode: a live log window and a log file in Downloads), and the patches' switches to the video player's Options.",
+      "description": "Adds a Patch settings group to the app's Settings (VPN servers for the quality unlock, Interface: switches that hide parts of Twitch's screens and open it on Following, and Debug mode: a live log window and a log file in Downloads), and the patches' switches to the video player's Options.",
       "default": true,
       "category": null,
       "compatiblePackages": [

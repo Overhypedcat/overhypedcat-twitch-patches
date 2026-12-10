@@ -1,3 +1,9 @@
+## [4.9.0-dev.1](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.8.0...v4.9.0-dev.1) (2026-12-10)
+
+### New Features
+
+* an Interface page in Patch settings: hide stories, banners above chat, gift and subscribe beside full screen chat, on-screen celebrations; open on Following ([dd4df6e](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/dd4df6ebbeb600dc5841cc813e72ea29bdd198e3))
+
 ## [4.8.0](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.7.0...v4.8.0) (2026-12-10)
 
 ### Bug Fixes
