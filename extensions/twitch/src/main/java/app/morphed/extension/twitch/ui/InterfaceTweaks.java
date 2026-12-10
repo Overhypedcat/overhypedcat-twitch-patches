@@ -25,6 +25,8 @@ public final class InterfaceTweaks {
     static final String TABS = "feed-tabs-bar";
     /** A stream's screen: when one shows, Home is under it and takes no tap. */
     static final String STREAM_PREFIX = "theatre-";
+    /** Home's own elements (feed-...); the others are a stream's. */
+    static final String HOME_PREFIX = "feed-";
     /** How long after a start Home's Following tab is picked: a later visit to Home is the viewer's own. */
     static final long FOLLOW_WINDOW_MS = 15_000;
     /** How often what's left out is looked for on a screen. */
@@ -70,12 +72,15 @@ public final class InterfaceTweaks {
         Found found = new Found(check ? leftOut : java.util.Collections.<String>emptySet());
         find(activity, root, found);
         if (found.stillShown != null) {
-            stillOnStream = found.stream;
+            stillOnStream = !found.stillShown.startsWith(HOME_PREFIX); // (the element's own screen, not what's around)
             InterfacePrelude.report(STILL_SHOWN + found.stillShown + ": its hiding didn't take");
         } else if (check && clears(found, stillOnStream)) {
             InterfacePrelude.cleared(STILL_SHOWN);
         }
-        if (follow) pickFollowing(activity, found);
+        if (follow) {
+            watchFinger(activity); // (Open on Following turned on after the window was first seen)
+            pickFollowing(activity, found);
+        }
     }
 
     /** What a walk of a screen found. */

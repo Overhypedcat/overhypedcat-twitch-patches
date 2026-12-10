@@ -53,7 +53,7 @@ public final class InterfacePrelude {
     /** Restarts made here count as starts of Home for this long. */
     static final long RESTART_MS = 30_000;
     static final String SLOW = "Twitch's screens took over " + HOLD_MS / 1000 + " s to load, this start may show errors";
-    /** A host whose start took no script: any change restarts it. */
+    /** Marks a host whose start took no script (before the rules it was to take): a change of them restarts it. */
     static final String FAILED = "!";
 
     /** React Native's hosts, each with the rules it last started with ("" for none): what a change restarts. */
@@ -70,6 +70,8 @@ public final class InterfacePrelude {
     private static boolean started;
     /** What went wrong, or null: shown on the Interface row until the next start of React Native. */
     private static volatile String problem;
+    /** What InterfaceTweaks found wrong on a screen, or null: shown when nothing went wrong with the start itself. */
+    private static volatile String screenProblem;
 
     private InterfacePrelude() {
     }
@@ -84,6 +86,7 @@ public final class InterfacePrelude {
         patched = true;
         setProblem(null);
         Object host = null;
+        String rulesKey = "";
         try {
             Context context = App.application();
             if (context == null) throw new IllegalStateException("no app context");
@@ -96,6 +99,7 @@ public final class InterfacePrelude {
             }
             if (home) InterfaceTweaks.newStart(); // (Home opens on its first tab again)
             List<String[]> rules = on();
+            rulesKey = key(rules);
             boolean debug = DebugMode.isOn(context);
             if (host == null) setProblem("Twitch's screens weren't found, a change applies when Twitch starts again");
             startedAt = SystemClock.uptimeMillis();
@@ -115,7 +119,7 @@ public final class InterfacePrelude {
         } catch (Throwable t) {
             if (t instanceof InterruptedException) Thread.currentThread().interrupt();
             loaded(reactInstance);
-            if (host != null) started(host, FAILED);
+            if (host != null) started(host, FAILED + rulesKey);
             leftOut = java.util.Collections.emptySet();
             Throwable cause = t instanceof java.lang.reflect.InvocationTargetException && t.getCause() != null
                     ? t.getCause() : t;
@@ -192,7 +196,8 @@ public final class InterfacePrelude {
 
     /** What went wrong with the Interface changes since React Native last started, or null. */
     public static String problem() {
-        return problem;
+        String start = problem;
+        return start != null ? start : screenProblem;
     }
 
     private static final Object PROBLEM = new Object();
@@ -200,21 +205,22 @@ public final class InterfacePrelude {
     private static void setProblem(String what) {
         synchronized (PROBLEM) {
             problem = what;
+            if (what == null) screenProblem = null;
         }
     }
 
     /** What InterfaceTweaks reported starting with this is gone again. */
     static void cleared(String start) {
         synchronized (PROBLEM) {
-            if (problem != null && problem.startsWith(start)) problem = null;
+            if (screenProblem != null && screenProblem.startsWith(start)) screenProblem = null;
         }
     }
 
     /** InterfaceTweaks found something wrong on a screen: shown until its cause goes or React Native starts again. */
     static void report(String what) {
         synchronized (PROBLEM) {
-            if (what.equals(problem)) return;
-            problem = what;
+            if (what.equals(screenProblem)) return;
+            screenProblem = what;
         }
         DebugLog.log("Interface: " + what);
     }
@@ -233,7 +239,8 @@ public final class InterfacePrelude {
         int restarted = 0;
         synchronized (HOSTS) {
             for (Map.Entry<Object, String> started : new ArrayList<>(HOSTS.entrySet())) {
-                if (started.getValue().equals(wanted)) continue;
+                String had = started.getValue();
+                if (had.equals(wanted) || had.equals(FAILED + wanted)) continue; // (a failed start retried only on a change)
                 Object host = started.getKey();
                 try {
                     RESTARTING.put(host, SystemClock.uptimeMillis());

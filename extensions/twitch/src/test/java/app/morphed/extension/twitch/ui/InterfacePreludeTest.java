@@ -1,6 +1,7 @@
 package app.morphed.extension.twitch.ui;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -155,5 +156,29 @@ public class InterfacePreludeTest {
         assertTrue(InterfacePrelude.exactIds(rules).contains("chat-top-of-chat"));
         assertFalse("only exact ids", InterfacePrelude.exactIds(rules).contains("celebration"));
         assertEquals("IllegalStateException: no", InterfacePrelude.describe(new IllegalStateException("no")));
+    }
+
+    @Test
+    public void aFailedStartIsRetriedOnlyWhenTheSwitchesChange() {
+        PatchSettings.setForTest(true, false);
+        try {
+            Host failed = new Host();
+            InterfacePrelude.started(failed, InterfacePrelude.FAILED + InterfacePrelude.key(InterfacePrelude.on()));
+            InterfacePrelude.applyChanges();
+            assertEquals(0, failed.reloads);
+            PatchSettings.set(PatchSettings.HIDE_STORIES, true);
+            InterfacePrelude.applyChanges();
+            assertEquals(1, failed.reloads);
+        } finally {
+            PatchSettings.setForTest(true, false);
+        }
+    }
+
+    @Test
+    public void aScreenNoteShowsAndClearsWhenItsCauseGoes() {
+        InterfacePrelude.report("Twitch still shows x: its hiding didn't take");
+        assertEquals("Twitch still shows x: its hiding didn't take", InterfacePrelude.problem());
+        InterfacePrelude.cleared("Twitch still shows ");
+        assertNull(InterfacePrelude.problem());
     }
 }
