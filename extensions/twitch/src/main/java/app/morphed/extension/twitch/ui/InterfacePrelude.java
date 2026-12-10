@@ -84,6 +84,8 @@ public final class InterfacePrelude {
      */
     public static void load(Object reactInstance) {
         patched = true;
+        leftOut = java.util.Collections.emptySet(); // (no check with the last start's ids from here)
+        startedAt = SystemClock.uptimeMillis();
         setProblem(null);
         Object host = null;
         String rulesKey = "";

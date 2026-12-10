@@ -158,7 +158,7 @@ public final class Screens implements Application.ActivityLifecycleCallbacks {
         root.getViewTreeObserver().addOnGlobalLayoutListener(listener);
         if (main) {
             try {
-                // (before Home shows: a finger already down counts; only for those who want the tap)
+                // (before Home shows; only for those who want the tap)
                 if (PatchSettings.get(PatchSettings.OPEN_FOLLOWING)) InterfaceTweaks.watchFinger(activity);
             } catch (Throwable t) {
                 Log.e(App.TAG, "Touches couldn't be followed", t);

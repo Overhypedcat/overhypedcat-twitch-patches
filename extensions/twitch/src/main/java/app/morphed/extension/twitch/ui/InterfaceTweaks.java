@@ -169,8 +169,8 @@ public final class InterfaceTweaks {
                     if ("dispatchTouchEvent".equals(method.getName()) && args != null && args[0] instanceof MotionEvent) {
                         int action = ((MotionEvent) args[0]).getActionMasked();
                         touchedAt = SystemClock.uptimeMillis();
-                        if (action == MotionEvent.ACTION_DOWN) fingerDown = true;
-                        else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) fingerDown = false;
+                        // (any other event, a move say, means a finger is on: one down before the watch counts too)
+                        fingerDown = action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL;
                     }
                     try {
                         return method.invoke(original, args);
