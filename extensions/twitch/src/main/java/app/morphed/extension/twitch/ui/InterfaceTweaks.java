@@ -33,6 +33,10 @@ public final class InterfaceTweaks {
     static final long CHECK_GAP_MS = 5_000;
 
     private static volatile long followFrom = -1;
+    /** When Home's window was first in front since the start (-1: not yet): the window counts from there. */
+    private static volatile long followShownAt = -1;
+    /** The longest after a start the tap waits for Home's window to come to the front (Settings over it, say). */
+    static final long FOLLOW_MAX_MS = 60_000;
     private static volatile boolean fingerDown;
     private static volatile long touchedAt;
     /** A finger "down" without a touch for this long has gone (its lift went elsewhere, to a lock's shield say). */
@@ -48,7 +52,16 @@ public final class InterfaceTweaks {
 
     /** React Native's screens start (the app's start, or their restart after a change): Following is picked again. */
     static void newStart() {
+        followShownAt = -1;
         followFrom = SystemClock.uptimeMillis();
+    }
+
+    /**
+     * Whether the tap's time is over: FOLLOW_WINDOW_MS after the window was first in front (a later visit to Home is
+     * the viewer's own), or FOLLOW_MAX_MS after the start if it never was.
+     */
+    static boolean followOver(long now, long from, long shownAt) {
+        return now - from > FOLLOW_MAX_MS || (shownAt >= 0 && now - shownAt > FOLLOW_WINDOW_MS);
     }
 
     /** A layout pass of a screen's window. */
@@ -57,9 +70,15 @@ public final class InterfaceTweaks {
         if (!InterfacePrelude.patched()) return;
         long now = SystemClock.uptimeMillis();
         boolean follow = followFrom >= 0 && PatchSettings.get(PatchSettings.OPEN_FOLLOWING);
-        if (follow && now - followFrom > FOLLOW_WINDOW_MS) {
-            followFrom = -1; // (not shown in time: the app opened elsewhere, a stream say; nothing to pick)
-            follow = false;
+        if (follow) {
+            boolean front = activity.hasWindowFocus();
+            if (front && followShownAt < 0) followShownAt = now;
+            if (followOver(now, followFrom, followShownAt)) {
+                followFrom = -1; // (not shown in time: the app opened elsewhere, a stream say; nothing to pick)
+                follow = false;
+            } else if (!front) {
+                follow = false; // (Settings or another window over it: the tap waits)
+            }
         }
         Set<String> leftOut = InterfacePrelude.leftOutNow();
         boolean check = !leftOut.isEmpty() && now - lastCheck >= CHECK_GAP_MS;
@@ -88,6 +107,8 @@ public final class InterfaceTweaks {
         final Set<String> leftOut;
         View tab;
         boolean tabs, stream;
+        /** The stream screens' views shown: one over the tab keeps it from the tap (a mini player beside it doesn't). */
+        final java.util.List<View> streams = new java.util.ArrayList<>();
         String stillShown;
 
         Found(Set<String> leftOut) {
@@ -99,7 +120,10 @@ public final class InterfaceTweaks {
             if (!shown) return;
             if (id.equals(FOLLOWING_TAB)) tab = view;
             else if (id.equals(TABS)) tabs = true;
-            else if (id.startsWith(STREAM_PREFIX)) stream = true;
+            else if (id.startsWith(STREAM_PREFIX)) {
+                stream = true;
+                if (view != null) streams.add(view);
+            }
             if (stillShown == null && leftOut.contains(id)) stillShown = id;
         }
     }
@@ -124,7 +148,7 @@ public final class InterfaceTweaks {
             }
             return;
         }
-        if (found.stream || fingerOn(SystemClock.uptimeMillis())) return; // (on a later pass, within the window)
+        if (covered(found) || fingerOn(SystemClock.uptimeMillis())) return; // (on a later pass, within the window)
         followFrom = -1;
         View tab = found.tab;
         if (tab.isSelected()) return;
@@ -145,6 +169,18 @@ public final class InterfaceTweaks {
             press.recycle();
             release.recycle();
         }
+    }
+
+    /** Whether a stream's screen lies over the middle of Home's Following tab. */
+    private static boolean covered(Found found) {
+        int[] at = new int[2];
+        found.tab.getLocationOnScreen(at);
+        int x = at[0] + found.tab.getWidth() / 2, y = at[1] + found.tab.getHeight() / 2;
+        android.graphics.Rect area = new android.graphics.Rect();
+        for (View stream : found.streams) {
+            if (stream.getGlobalVisibleRect(area) && area.contains(x, y)) return true;
+        }
+        return false;
     }
 
     /** Whether a walk saw the screen where something still showed, now without it. */

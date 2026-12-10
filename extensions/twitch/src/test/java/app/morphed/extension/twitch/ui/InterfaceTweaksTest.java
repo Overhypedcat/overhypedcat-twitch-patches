@@ -62,4 +62,14 @@ public class InterfaceTweaksTest {
         stream.saw("chat-top-of-chat", null, true);
         assertFalse("still there", InterfaceTweaks.clears(stream, true));
     }
+
+    @Test
+    public void theTapWaitsForHomeToComeToTheFrontWithinAMinute() {
+        // Settings over Home since the start: not over until a minute
+        assertFalse(InterfaceTweaks.followOver(40_000, 0, -1));
+        assertTrue(InterfaceTweaks.followOver(61_000, 0, -1));
+        // in front from 30 s: 15 s from there
+        assertFalse(InterfaceTweaks.followOver(44_000, 0, 30_000));
+        assertTrue(InterfaceTweaks.followOver(46_000, 0, 30_000));
+    }
 }
