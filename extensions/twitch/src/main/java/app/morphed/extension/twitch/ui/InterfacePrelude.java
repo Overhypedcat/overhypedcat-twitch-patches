@@ -59,6 +59,7 @@ public final class InterfacePrelude {
      */
     public static void load(Object reactInstance) {
         patched = true;
+        InterfaceTweaks.newStart(); // (React Native's screens start over: Home opens on its first tab again)
         try {
             remember(host(reactInstance));
             String script = script(on(), DebugMode.isOn(App.application()));

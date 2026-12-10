@@ -18,10 +18,15 @@ import app.morphed.extension.twitch.settings.PatchSettings;
 public final class InterfaceTweaks {
     static final String FOLLOWING_TAB = "feed-tabs-following";
 
-    private static boolean followingPicked;
+    private static volatile boolean followingPicked;
     private static int testIdKey = -1;
 
     private InterfaceTweaks() {
+    }
+
+    /** React Native's screens start (the app's start, or their restart after a change): Following is picked again. */
+    static void newStart() {
+        followingPicked = false;
     }
 
     /** A layout pass of a screen's window. */
