@@ -1,3 +1,14 @@
+## [4.9.0-dev.4](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.9.0-dev.3...v4.9.0-dev.4) (2026-12-10)
+
+### Bug Fixes
+
+* Interface review: React Native's start-up order kept, a safer Following tap, a script file per content, restarts per host, failures on the Interface row ([ff41159](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/ff41159aa0aa062fe88ec1322b05fa4ed3865751))
+* Interface: a start drops the last start's ids before clearing notes; a finger already down when the watch begins counts ([344373d](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/344373df4690449f728016cd4709726a97ddfa67))
+* Interface: start problems and screen notes kept apart, a failed start retried only on a change, touches followed once Open on Following is on ([37f2590](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/37f25907f731486da9491fc967a61f150fd3b8e4))
+* Interface: the hold waits until it's on React Native's JS thread, late loads and gone elements clear their notes, touches followed from the start ([da54546](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/da545461b9bbbaa393b1a864bcd754bb14d4471a))
+* Interface: what still shows clears only on its own screen, a slow start stays noted, failed starts restart on a change, touches followed only for the Following tap ([42333dc](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/42333dc8410966e052cc114d63be112245bc6cb7))
+* Open on Following also after the Interface page restarts Twitch's screens ([7eff283](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/7eff283422c7ca3f505f98d7b9cc826760f5e9d6))
+
 ## [4.9.0-dev.3](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.9.0-dev.2...v4.9.0-dev.3) (2026-12-10)
 
 ### New Features
