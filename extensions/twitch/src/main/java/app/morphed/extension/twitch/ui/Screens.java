@@ -155,6 +155,17 @@ public final class Screens implements Application.ActivityLifecycleCallbacks {
             }, wait);
         };
         root.getViewTreeObserver().addOnGlobalLayoutListener(listener);
+        if (main) {
+            // (every pass, not at most every SCAN_GAP_MS: what's hidden mustn't show before it goes)
+            root.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+                try {
+                    InterfaceTweaks.apply(activity, root);
+                } catch (Throwable t) {
+                    Log.e(App.TAG, "Interface changes failed", t);
+                    DebugLog.log("Interface changes failed: " + t);
+                }
+            });
+        }
         root.setTag(TAG_KEY, listener);
     }
 

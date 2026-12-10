@@ -618,7 +618,7 @@ public final class PlayerOptionsSection {
         text.setLetterSpacing(look.getLetterSpacing());
     }
 
-    private static View row(Context context, Theme theme, int side, String title, String key, TextView status,
+    static View row(Context context, Theme theme, int side, String title, String key, TextView status,
                             TextView look) {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -656,7 +656,7 @@ public final class PlayerOptionsSection {
         toggle.setOnCheckedChangeListener((button, on) -> {
             if (syncing[0]) return;
             PatchSettings.set(key, on);
-            DebugLog.log("Player Options: " + title + (on ? " on" : " off"));
+            DebugLog.log("Switch: " + title + (on ? " on" : " off"));
         });
         row.addView(toggle);
         // Only a tap on the row switches it: the switch itself takes no touches (it would also switch on a sideways

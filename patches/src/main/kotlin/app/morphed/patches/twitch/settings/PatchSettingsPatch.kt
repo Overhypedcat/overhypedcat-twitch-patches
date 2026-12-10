@@ -17,6 +17,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import org.w3c.dom.NodeList
 
+private const val PRELUDE_CLASS = "Lapp/morphed/extension/twitch/ui/InterfacePrelude;"
 private const val SCREENS_CLASS = "Lapp/morphed/extension/twitch/ui/Screens;"
 private const val ROWS_CLASS = "Lapp/morphed/extension/twitch/settings/PatchSettingsRows;"
 private const val IMPORT_ACTIVITY = "app.morphed.extension.twitch.settings.VpnImportActivity"
@@ -77,9 +78,9 @@ private val vpnImportActivityPatch = resourcePatch {
 @Suppress("unused")
 val patchSettingsPatch = bytecodePatch(
     name = "Patch settings",
-    description = "Adds a Patch settings group to the app's Settings (VPN servers for the quality unlock, and " +
-        "Debug mode: a live log window and a log file in Downloads), and the patches' switches to the video " +
-        "player's Options.",
+    description = "Adds a Patch settings group to the app's Settings (VPN servers for the quality unlock, Interface: " +
+        "switches that hide parts of Twitch's screens and open it on Following, and Debug mode: a live log " +
+        "window and a log file in Downloads), and the patches' switches to the video player's Options.",
     default = true
 ) {
     compatibleWith(COMPATIBILITY_TWITCH)
@@ -95,7 +96,13 @@ val patchSettingsPatch = bytecodePatch(
                 "$SCREENS_CLASS->install(Landroid/app/Application;)V")
         }
 
-        // The Patch settings group: two rows built with the app's own row composable, after the account group's
+        // The Interface script, loaded before Twitch's own each time React Native starts.
+        ReactInstanceLoadJSBundleFingerprint.method.addInstruction(
+            0,
+            "invoke-static/range { p0 .. p0 }, $PRELUDE_CLASS->load(Ljava/lang/Object;)V",
+        )
+
+        // The Patch settings group: three rows built with the app's own row composable, after the account group's
         // divider, closed with a divider of its own.
         SettingsAccountGroupFingerprint.method.apply {
             val calls = settingsRowCalls(this)
@@ -121,8 +128,8 @@ val patchSettingsPatch = bytecodePatch(
             checkRegistersFree(this, dividerIndex, (first..first + 7).filter { it != composer }.toSet(), "the settings group")
             checkNoJumpTo(this, dividerIndex + 1, "the settings group")
 
-            // The rows' icons: the lock (Security & Privacy) for VPN servers, the sliders (Content Preferences)
-            // for Debug mode; each row's icon is the literal loaded into its fourth argument before the call.
+            // The rows' icons: the lock (Security & Privacy) for VPN servers, Preferences' for Interface, the
+            // sliders (Content Preferences) for Debug mode; each row's icon is the literal loaded into its fourth argument before the call.
             val icons = calls.map { callIndex ->
                 val iconRegister = getInstruction<RegisterRangeInstruction>(callIndex).startRegister + 3
                 (callIndex - 1 downTo maxOf(0, callIndex - 12)).firstNotNullOfOrNull { index ->
@@ -133,6 +140,7 @@ val patchSettingsPatch = bytecodePatch(
                 } ?: error("No icon found for settings row ${calls.indexOf(callIndex) + 1} in $definingClass->$name")
             }
             val vpnIcon = icons[5]
+            val interfaceIcon = icons[1]
             val debugIcon = icons[3]
 
             fun rowSmali(id: Int, icon: Int) = """
@@ -153,7 +161,7 @@ val patchSettingsPatch = bytecodePatch(
 
             addInstructions(
                 dividerIndex + 1,
-                rowSmali(0, vpnIcon) + rowSmali(1, debugIcon) + """
+                rowSmali(0, vpnIcon) + rowSmali(2, interfaceIcon) + rowSmali(1, debugIcon) + """
                     const/16 v$first, 0x0
                     invoke-static { v$composer, v$first }, $divider
                 """

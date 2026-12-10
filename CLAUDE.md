@@ -28,7 +28,16 @@ file holds what is specific to this project.
   to `dev` makes a pre-release (`vX.Y.Z-dev.N`), to `main` a release. CI adds a `chore: Release ... [skip ci]` commit,
   so fetch and rebase before pushing.
 - To release: wait for every review, push `dev`, wait for its pre-release, then `git push origin origin/dev:main`.
-  That push's head is a `[skip ci]` commit, so no run starts: start it with `gh workflow run release.yml --ref main`.
+  When that push's head is a `[skip ci]` commit, no run starts: then start it with `gh workflow run release.yml --ref main`
+  (check `gh run list` first; a head without `[skip ci]` starts one itself).
+
+## Twitch's React Native screens
+
+- Home and the stream screen (theatre, chat) are React Native (Hermes bytecode bundle, Fabric). Their views carry
+  React test ids as the view tag `react_test_id`; uiautomator shows them as resource-id (it only dumps with the video
+  paused). Debug mode logs the test id tree of a screen, and each test id once as it is first drawn.
+- In-flow RN views can't be hidden natively without a gap (Yoga keeps their space): `ui/InterfacePrelude` loads a
+  JS script before the bundle (hook in `ReactInstance.loadJSBundle`) that drops elements by test id.
 
 ## Testing on the phone
 

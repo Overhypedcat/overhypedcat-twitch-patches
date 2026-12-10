@@ -29,7 +29,11 @@ lock and a few player options.
   the screen is tapped three times. The screen stays horizontal while locked.
 - **Switches and settings.** Each feature is switched in the video player's Options, under **Patches**, in every
   layout; a line under each switch says what it is doing right now, or what went wrong. The app's Settings get a **Patch settings** group with
-  the VPN servers and Debug mode.
+  the VPN servers, Interface and Debug mode.
+- **Interface.** Switches, all off until switched on, that hide the stories on Home, the banners above chat (top
+  gifters, hype train, predictions, polls, the pinned message), the gift and subscribe buttons over the video in full
+  screen with chat open, and on-screen celebrations and message effects, and that open the app on Home's Following
+  tab.
 - **Debug mode.** Shows what the patches do in a movable, foldable window and writes everything, including the
   video player's connections, the video's state and the phone's load, to
   `Downloads/TwitchMorphed-log-<date>.txt` for problem reports. Access tokens are removed from the log. It stays on
@@ -55,7 +59,7 @@ lock and a few player options.
 | [Block client-side ads](#block-client-side-ads) | Makes the app treat every ad eligibility check like a Turbo viewer, so it never starts the ads it plays itself (a black screen while their ad server is blocked). |  |
 | [Block stream ads](#block-stream-ads) | Replaces ad-laden live playlists with ad-free ones from other player types, and strips ad segments when no clean playlist exists. |  |
 | [Highest quality](#highest-quality) | Adds a Highest quality switch to the video player's Options: with it on, every stream starts at its highest quality instead of Auto. A quality chosen afterwards stays as chosen. |  |
-| [Patch settings](#patch-settings) | Adds a Patch settings group to the app's Settings (VPN servers for the quality unlock, and Debug mode: a live log window and a log file in Downloads), and the patches' switches to the video player's Options. |  |
+| [Patch settings](#patch-settings) | Adds a Patch settings group to the app's Settings (VPN servers for the quality unlock, Interface: switches that hide parts of Twitch's screens and open it on Following, and Debug mode: a live log window and a log file in Downloads), and the patches' switches to the video player's Options. |  |
 | [Patch switches in the vertical view](#patch-switches-in-the-vertical-view) | Adds a Patches row to the video player's Options in the vertical view, which opens the patches' switches (the vertical view's Options can't hold them itself). |  |
 | [Quality unlock](#quality-unlock) | Unlocks the higher qualities (1440p) Twitch offers only in some countries: a stream's playlist is also asked for through your WireGuard VPN server, and when it offers more, that stream plays through the VPN. Nothing else in the app uses it. Servers are added in Settings, Patch settings. |  |
 | [Song removal](#song-removal) | Takes the songs a streamer plays out of the stream's sound (Shazam names the song, its clean copy comes from YouTube, and it is subtracted live), and adds the Ear condom, a limit on how loud the stream's sound gets. Both are switched in the video player's Options. |  |
@@ -103,6 +107,10 @@ video player is Amazon IVS, whose classes the extension compiles against through
   after 5 minutes (1 minute after a failure).
 - **Player UI.** The screen lock, song pill and switches are added as views into Twitch's React Native and native
   player controls, found by their test ids and resource ids. They follow the controls on every frame.
+- **Interface.** A short script runs before Twitch's React Native script and wraps React's element creation, so an
+  element whose test id is switched off is never made and leaves no gap. Closing the Interface page after a change
+  restarts React Native's screens with the new script. The gift and subscribe buttons depend on the screen's state
+  and are hidden on the views; the Following tab is tapped once a start.
 
 ## Requirements
 

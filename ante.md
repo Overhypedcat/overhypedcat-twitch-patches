@@ -13,7 +13,7 @@
 > - `## Screens` designs pages as trees of elements, indented two spaces per level. Rows, columns and grids lay out their children and adapt to the width; `size` is fill, fit or a share of the row or column.
 > - In a screen, `-> P5` goes to page P5, or opens it if it is a dialog, sheet or pop-up; `=> P7` sends to part P7; `-> close` closes the dialog it is on.
 
-Status: v4.7.0 released (2026-12-09) on main: Twitch 32.4.0 and the Mor 2.0.13 to 2.1.2 port (black ad cover, break count, Ear condom with its graph, speed follower, unlock re-ask). v4.8.0-dev.1 on dev (2026-12-09): the Mor 2.1.3 port (an ad no copy replaces plays under the cover instead of freezing the stream; the cover takes every touch), awaiting the phone test; written from the code on 2026-12-09. Supported Twitch versions: 32.4.0 and 31.8.0. Testing is on a real phone through the dev pre-release channel: Twitch's login sends a Google Play Integrity token to its login server (PassportPlayIntegrityAttestationRequest), which emulators fail.
+Status: v4.8.0 released (2026-12-10) on main: the Mor 2.1.3 port (an ad no copy replaces plays under a black, muted cover until the picture is past it). On dev (2026-12-10): the Interface page, awaiting the phone test; written from the code on 2026-12-10. Supported Twitch versions: 32.4.0 and 31.8.0. Testing is on a real phone through the dev pre-release channel: Twitch's login sends a Google Play Integrity token to its login server (PassportPlayIntegrityAttestationRequest), which emulators fail.
 
 ## Overview
 Patches for the Twitch Android app, applied with Morphe. They block the ads Twitch stitches into live streams and its banner and feed ads, take recorded songs out of a stream's sound, unlock the higher qualities Twitch offers only in some countries through the viewer's own WireGuard server, start every stream at its highest quality, and add a screen lock in full screen. Each feature is switched in the video player's Options, says what it is doing or what went wrong, and Debug mode writes a log for problem reports.
@@ -91,7 +91,7 @@ Patches for the Twitch Android app, applied with Morphe. They block the ads Twit
 - kind: database (structured persistent data the software stores and queries)
 - in: -
 - does: The patches' switches and settings
-- records: Switch: feature, on or off (song removal per channel)\nEar condom: on or off, limit in dB (-20 by default)\nAd breaks blocked since install: a count\nVPN server: name, WireGuard config (files/vpn)\nDebug mode: on or off, log window position and folding
+- records: Switch: feature, on or off (song removal per channel)\nEar condom: on or off, limit in dB (-20 by default)\nAd breaks blocked since install: a count\nVPN server: name, WireGuard config (files/vpn)\nInterface: each change on or off (off by default)\nDebug mode: on or off, log window position and folding
 - lifetime: As long as the app is installed
 - access: The extension; the viewer through Options and Patch settings
 - tech.storage: Android SharedPreferences
@@ -140,8 +140,15 @@ Patches for the Twitch Android app, applied with Morphe. They block the ads Twit
 - kind: page (one page, screen or window of a frontend)
 - in: P2 [Patched Twitch app]
 - does: The Patch settings group added to the app's Settings
-- shows: VPN servers, Debug mode
-- actions: Open the VPN servers, switch Debug mode
+- shows: VPN servers, Interface (how many of its switches are on, or why its changes couldn't be made), Debug mode
+- actions: Open the VPN servers, open Interface, switch Debug mode
+
+### P31: Interface
+- kind: page (one page, screen or window of a frontend)
+- in: P2 [Patched Twitch app]
+- does: Changes to Twitch's own screens, each off until switched on. Home and the stream screen are React Native: a script loaded before Twitch's own leaves out elements by their test id before layout, so nothing leaves a gap, and closing the page after a change restarts those screens with it. The gift and subscribe buttons are hidden on the views while the screen is in full screen with chat open, and Home's Following tab is tapped once a start.
+- shows: Switches: Hide stories, Open on Following, Hide gift and subscribe beside full screen chat, Hide banners above chat (top gifters, hype train, predictions, polls, the pinned message; upright and in full screen), Hide on-screen celebrations (and power-up message effects)
+- actions: Switch each change on or off
 
 ### P17: VPN servers
 - kind: page (one page, screen or window of a frontend)
@@ -290,6 +297,7 @@ Patches for the Twitch Android app, applied with Morphe. They block the ads Twit
 - L24: P28 [Player UI] -> P27 [Highest quality]: the Highest quality switch
 - L25: P25 [Ad server block] -> P29 [Debug mode]: blocked hosts
 - L26: P24 [Song removal] -> P30 [Ear condom]: the filtered sound
+- L27: P16 [Patch settings] -> P31 [Interface]: opens the Interface switches
 
 ## Flows
 ### F1: Watch a stream with a stitched ad
@@ -333,4 +341,4 @@ Patches for the Twitch Android app, applied with Morphe. They block the ads Twit
 - S22 step by P12 [Morphe]: Morphe downloads the bundle and patches Twitch 32.4.0
 - S23 end by P1 [Viewer]: Viewer installs the patched app and tests it on the phone
 
-<!-- ante-layout {"P1":[0,0],"P10":[460,-220],"P11":[0,440],"P12":[460,440],"P13":[0,660],"P14":[460,660],"P15":[0,0],"P16":[460,0],"P17":[920,0],"P18":[460,220],"P19":[0,220],"P2":[460,0],"P20":[0,0],"P21":[460,0],"P22":[460,220],"P23":[920,220],"P24":[1380,0],"P25":[0,440],"P26":[1380,-220],"P27":[920,-220],"P28":[920,0],"P29":[0,220],"P3":[920,0],"P30":[1380,220],"P4":[1380,0],"P5":[1380,220],"P6":[1380,440],"P7":[1380,-220],"P8":[920,-220],"P9":[920,220]} -->
+<!-- ante-layout {"P1":[0,0],"P10":[460,-220],"P11":[0,440],"P12":[460,440],"P13":[0,660],"P14":[460,660],"P15":[0,0],"P16":[460,0],"P17":[920,0],"P18":[460,220],"P19":[0,220],"P2":[460,0],"P20":[0,0],"P21":[460,0],"P22":[460,220],"P23":[920,220],"P24":[1380,0],"P25":[0,440],"P26":[1380,-220],"P27":[920,-220],"P28":[920,0],"P29":[0,220],"P3":[920,0],"P30":[1380,220],"P31":[920,220],"P4":[1380,0],"P5":[1380,220],"P6":[1380,440],"P7":[1380,-220],"P8":[920,-220],"P9":[920,220]} -->
