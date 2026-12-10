@@ -1,3 +1,9 @@
+## [4.9.0-dev.3](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.9.0-dev.2...v4.9.0-dev.3) (2026-12-10)
+
+### New Features
+
+* the Interface changes are a patch of their own (Interface), which adds its row to Patch settings and the script hook ([a727523](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/a727523b6a8149bc75188847928062de4fa04975))
+
 ## [4.9.0-dev.2](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.9.0-dev.1...v4.9.0-dev.2) (2026-12-10)
 
 ### Bug Fixes
