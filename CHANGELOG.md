@@ -1,3 +1,9 @@
+## [4.9.0-dev.2](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.9.0-dev.1...v4.9.0-dev.2) (2026-12-10)
+
+### Bug Fixes
+
+* the Interface script loads (React Native's file loader is private in the app); gift and subscribe beside full screen chat are left out by the script ([b2da7f0](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/b2da7f036bce52c1649ace6d909ff18385d60520))
+
 ## [4.9.0-dev.1](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.8.0...v4.9.0-dev.1) (2026-12-10)
 
 ### New Features
