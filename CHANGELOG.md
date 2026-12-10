@@ -1,3 +1,10 @@
+## [4.9.0-dev.5](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.9.0-dev.4...v4.9.0-dev.5) (2026-12-10)
+
+### Bug Fixes
+
+* Open on Following after a restart with a stream open: the tap waits for Home to come to the front, and a mini player beside the tab doesn't hold it back ([dcc7de7](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/dcc7de73a7ecc80b7db8932bb7114f475d61a4c9))
+* Open on Following: the window counts from Home itself in front, a pass when focus returns, one coordinate space for the cover check ([664df69](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/664df6919f915775bf5d9f886e0830ea7967cda0))
+
 ## [4.9.0-dev.4](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.9.0-dev.3...v4.9.0-dev.4) (2026-12-10)
 
 ### Bug Fixes
