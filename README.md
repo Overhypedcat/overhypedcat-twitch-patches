@@ -109,8 +109,8 @@ video player is Amazon IVS, whose classes the extension compiles against through
   player controls, found by their test ids and resource ids. They follow the controls on every frame.
 - **Interface.** A short script runs before Twitch's React Native script and wraps React's element creation, so an
   element whose test id is switched off is never made and leaves no gap. Closing the Interface page after a change
-  restarts React Native's screens with the new script. The gift and subscribe buttons depend on the screen's state
-  and are hidden on the views; the Following tab is tapped once a start.
+  restarts React Native's screens with the new script. The gift and subscribe buttons beside full screen chat are
+  their own element of that layout. The Following tab is tapped once a start.
 
 ## Requirements
 

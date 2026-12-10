@@ -41,13 +41,13 @@ public class InterfacePreludeTest {
         try {
             PatchSettings.set(PatchSettings.HIDE_STORIES, true);
             PatchSettings.set(PatchSettings.HIDE_CELEBRATIONS, true);
-            PatchSettings.set(PatchSettings.HIDE_PLAYER_GIFTS, true); // (made on the views, not by the script)
+            PatchSettings.set(PatchSettings.HIDE_PLAYER_GIFTS, true);
             List<String> on = new ArrayList<>();
             for (String[] rule : InterfacePrelude.on()) on.add(rule[0]);
-            assertEquals(List.of(PatchSettings.HIDE_STORIES, PatchSettings.HIDE_CELEBRATIONS), on);
+            assertEquals(List.of(PatchSettings.HIDE_STORIES, PatchSettings.HIDE_PLAYER_GIFTS, PatchSettings.HIDE_CELEBRATIONS), on);
 
             String script = InterfacePrelude.script(InterfacePrelude.on(), true);
-            assertTrue(script.contains("['feed-shelf-content'].forEach"));
+            assertTrue(script.contains("['feed-shelf-content','column-chat-video-overlay-buttons'].forEach"));
             assertTrue(script.contains("STARTS=['chat-message-effect-']"));
             assertTrue(script.contains("HAS=['celebration']"));
             assertTrue(script.contains("DEBUG=true"));

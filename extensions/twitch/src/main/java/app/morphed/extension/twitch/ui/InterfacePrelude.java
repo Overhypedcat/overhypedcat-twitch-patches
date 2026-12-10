@@ -30,6 +30,8 @@ public final class InterfacePrelude {
      */
     static final String[][] RULES = {
             {PatchSettings.HIDE_STORIES, "=feed-shelf-content"},
+            // (Gift a Sub and Subscribe over the video: only in full screen's layout with chat beside it)
+            {PatchSettings.HIDE_PLAYER_GIFTS, "=column-chat-video-overlay-buttons"},
             // (the top gifters strip; the stack of the hype train, predictions, polls and the pinned message)
             {PatchSettings.HIDE_CHAT_TOP, "=chat-top-banner-carousel", "=chat-top-of-chat"},
             // (on-screen celebrations; power-up message effects)
@@ -63,7 +65,9 @@ public final class InterfacePrelude {
             try (FileOutputStream out = new FileOutputStream(file)) {
                 out.write(script.getBytes(StandardCharsets.UTF_8));
             }
-            Method run = reactInstance.getClass().getMethod("loadJSBundleFromFile", String.class, String.class);
+            // (private in the app: React Native's own Java calls it, this goes past that)
+            Method run = reactInstance.getClass().getDeclaredMethod("loadJSBundleFromFile", String.class, String.class);
+            run.setAccessible(true);
             run.invoke(reactInstance, file.getAbsolutePath(), SOURCE_URL);
             loaded = script;
             if (problem != null) DebugLog.log("Interface: script loaded again");

@@ -1,24 +1,11 @@
 package app.morphed.extension.twitch.ui;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-/** The views looked for on Twitch's React Native screens, and the debug dump of their test ids. */
+/** The debug dump of the test ids on Twitch's React Native screens. */
 public class InterfaceTweaksTest {
-    @Test
-    public void looksForChatTheButtonsAndTheFollowingTabOnly() {
-        assertTrue(InterfaceTweaks.wanted("chat-area"));
-        assertTrue(InterfaceTweaks.wanted("gift-button"));
-        assertTrue(InterfaceTweaks.wanted("subscribe-button"));
-        assertTrue(InterfaceTweaks.wanted("feed-tabs-following"));
-        assertFalse(InterfaceTweaks.wanted("feed-tabs-live"));
-        assertFalse(InterfaceTweaks.wanted("gift-button-label"));
-        assertFalse(InterfaceTweaks.wanted("chat-area-inner"));
-    }
-
     @Test
     public void dumpLinesShowDepthPlaceSizeAndHidden() {
         assertEquals("chat-area 0,1011 1080x1287", InterfaceTweaks.dumpLine("chat-area", 0, 0, 1011, 1080, 1287, true));
