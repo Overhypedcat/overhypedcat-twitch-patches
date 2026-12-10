@@ -12,6 +12,7 @@ import java.lang.ref.WeakReference;
 
 import app.morphed.extension.twitch.App;
 import app.morphed.extension.twitch.patches.DebugLog;
+import app.morphed.extension.twitch.settings.PatchSettings;
 import app.morphed.extension.twitch.settings.PlayerOptionsSection;
 
 /**
@@ -157,7 +158,8 @@ public final class Screens implements Application.ActivityLifecycleCallbacks {
         root.getViewTreeObserver().addOnGlobalLayoutListener(listener);
         if (main) {
             try {
-                InterfaceTweaks.watchFinger(activity); // (before Home shows: a finger already down counts)
+                // (before Home shows: a finger already down counts; only for those who want the tap)
+                if (PatchSettings.get(PatchSettings.OPEN_FOLLOWING)) InterfaceTweaks.watchFinger(activity);
             } catch (Throwable t) {
                 Log.e(App.TAG, "Touches couldn't be followed", t);
                 DebugLog.log("Interface: touches couldn't be followed: " + t);

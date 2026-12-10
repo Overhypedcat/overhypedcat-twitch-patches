@@ -52,7 +52,9 @@ public final class InterfacePrelude {
     static final long PARK_MS = 2000;
     /** Restarts made here count as starts of Home for this long. */
     static final long RESTART_MS = 30_000;
-    static final String SLOW = "Twitch's screens didn't load within " + HOLD_MS / 1000 + " s";
+    static final String SLOW = "Twitch's screens took over " + HOLD_MS / 1000 + " s to load, this start may show errors";
+    /** A host whose start took no script: any change restarts it. */
+    static final String FAILED = "!";
 
     /** React Native's hosts, each with the rules it last started with ("" for none): what a change restarts. */
     private static final Map<Object, String> HOSTS = new WeakHashMap<>();
@@ -80,11 +82,12 @@ public final class InterfacePrelude {
      */
     public static void load(Object reactInstance) {
         patched = true;
-        problem = null;
+        setProblem(null);
+        Object host = null;
         try {
             Context context = App.application();
             if (context == null) throw new IllegalStateException("no app context");
-            Object host = host(reactInstance);
+            host = host(reactInstance);
             boolean home;
             synchronized (HOSTS) {
                 Long restarted = host == null ? null : RESTARTING.remove(host);
@@ -94,7 +97,7 @@ public final class InterfacePrelude {
             if (home) InterfaceTweaks.newStart(); // (Home opens on its first tab again)
             List<String[]> rules = on();
             boolean debug = DebugMode.isOn(context);
-            if (host == null) problem = "Twitch's screens weren't found, a change applies when Twitch starts again";
+            if (host == null) setProblem("Twitch's screens weren't found, a change applies when Twitch starts again");
             startedAt = SystemClock.uptimeMillis();
             leftOut = exactIds(rules);
             if (rules.isEmpty() && !debug) {
@@ -110,13 +113,16 @@ public final class InterfacePrelude {
             if (host != null) started(host, key(rules));
             DebugLog.log("Interface: script loaded (" + rules.size() + " changes on)");
         } catch (Throwable t) {
+            if (t instanceof InterruptedException) Thread.currentThread().interrupt();
             loaded(reactInstance);
+            if (host != null) started(host, FAILED);
             leftOut = java.util.Collections.emptySet();
             Throwable cause = t instanceof java.lang.reflect.InvocationTargetException && t.getCause() != null
                     ? t.getCause() : t;
-            problem = "Twitch's screens couldn't take the changes: " + describe(cause);
+            String why = "Twitch's screens couldn't take the changes: " + describe(cause);
+            setProblem(why);
             Log.e(App.TAG, "Interface script failed", cause);
-            DebugLog.log("Interface: " + problem);
+            DebugLog.log("Interface: " + why);
         }
     }
 
@@ -127,7 +133,6 @@ public final class InterfacePrelude {
             hold = HOLDS.remove(reactInstance);
         }
         if (hold != null) hold.countDown();
-        if (SLOW.equals(problem)) problem = null; // (it did load, late)
     }
 
     /**
@@ -147,7 +152,7 @@ public final class InterfacePrelude {
             parked.countDown();
             try {
                 if (!hold.await(HOLD_MS, TimeUnit.MILLISECONDS)) {
-                    problem = SLOW;
+                    setProblem(SLOW); // (stays: the start ran without the order kept)
                     DebugLog.log("Interface: " + problem);
                 }
             } catch (InterruptedException e) {
@@ -166,10 +171,14 @@ public final class InterfacePrelude {
         File file = new File(context.getCacheDir(), "morphed-interface-" + Integer.toHexString(script.hashCode()) + ".js");
         if (file.length() == bytes.length) return file;
         File part = new File(file.getPath() + "." + Thread.currentThread().getId() + ".part"); // (each start its own)
-        try (FileOutputStream out = new FileOutputStream(part)) {
-            out.write(bytes);
+        try {
+            try (FileOutputStream out = new FileOutputStream(part)) {
+                out.write(bytes);
+            }
+            if (!part.renameTo(file)) throw new java.io.IOException("couldn't write " + file.getName());
+        } finally {
+            part.delete(); // (gone once renamed; else what's left of it)
         }
-        if (!part.renameTo(file)) throw new java.io.IOException("couldn't write " + file.getName());
         return file;
     }
 
@@ -186,16 +195,27 @@ public final class InterfacePrelude {
         return problem;
     }
 
-    /** InterfaceTweaks found something wrong on a screen: shown until React Native starts again. */
-    /** What InterfaceTweaks reported starting with this is gone again. */
-    static void cleared(String start) {
-        String now = problem;
-        if (now != null && now.startsWith(start)) problem = null;
+    private static final Object PROBLEM = new Object();
+
+    private static void setProblem(String what) {
+        synchronized (PROBLEM) {
+            problem = what;
+        }
     }
 
+    /** What InterfaceTweaks reported starting with this is gone again. */
+    static void cleared(String start) {
+        synchronized (PROBLEM) {
+            if (problem != null && problem.startsWith(start)) problem = null;
+        }
+    }
+
+    /** InterfaceTweaks found something wrong on a screen: shown until its cause goes or React Native starts again. */
     static void report(String what) {
-        if (what.equals(problem)) return;
-        problem = what;
+        synchronized (PROBLEM) {
+            if (what.equals(problem)) return;
+            problem = what;
+        }
         DebugLog.log("Interface: " + what);
     }
 
@@ -222,7 +242,7 @@ public final class InterfacePrelude {
                 } catch (Throwable t) {
                     RESTARTING.remove(host);
                     Throwable cause = t.getCause() != null ? t.getCause() : t;
-                    problem = "Twitch's screens couldn't restart: " + describe(cause);
+                    setProblem("Twitch's screens couldn't restart: " + describe(cause));
                     Log.e(App.TAG, "React Native reload failed", cause);
                 }
             }

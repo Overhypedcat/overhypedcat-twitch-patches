@@ -47,4 +47,19 @@ public class InterfaceTweaksTest {
         InterfacePrelude.cleared(InterfaceTweaks.STILL_SHOWN);
         assertNull(InterfacePrelude.problem());
     }
+
+    @Test
+    public void whatStillShowsClearsOnlyOnItsOwnScreenWithoutIt() {
+        InterfaceTweaks.Found settings = new InterfaceTweaks.Found(Set.of("chat-top-of-chat"));
+        assertFalse("a screen with no test ids", InterfaceTweaks.clears(settings, true));
+        InterfaceTweaks.Found home = new InterfaceTweaks.Found(Set.of("chat-top-of-chat"));
+        home.saw("feed-tabs-bar", null, true);
+        assertFalse("Home, for a stream's element", InterfaceTweaks.clears(home, true));
+        assertTrue("Home, for Home's", InterfaceTweaks.clears(home, false));
+        InterfaceTweaks.Found stream = new InterfaceTweaks.Found(Set.of("chat-top-of-chat"));
+        stream.saw("theatre-portrait-layout", null, true);
+        assertTrue(InterfaceTweaks.clears(stream, true));
+        stream.saw("chat-top-of-chat", null, true);
+        assertFalse("still there", InterfaceTweaks.clears(stream, true));
+    }
 }

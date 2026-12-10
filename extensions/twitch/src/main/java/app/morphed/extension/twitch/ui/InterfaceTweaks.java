@@ -36,6 +36,8 @@ public final class InterfaceTweaks {
     /** A finger "down" without a touch for this long has gone (its lift went elsewhere, to a lock's shield say). */
     static final long FINGER_MS = 3_000;
     static final String STILL_SHOWN = "Twitch still shows ";
+    /** Whether what still showed was on a stream's screen (else Home's): only that screen, shown without it, clears it. */
+    private static volatile boolean stillOnStream;
     private static int testIdKey = -1;
     private static long lastCheck;
 
@@ -68,8 +70,9 @@ public final class InterfaceTweaks {
         Found found = new Found(check ? leftOut : java.util.Collections.<String>emptySet());
         find(activity, root, found);
         if (found.stillShown != null) {
+            stillOnStream = found.stream;
             InterfacePrelude.report(STILL_SHOWN + found.stillShown + ": its hiding didn't take");
-        } else if (check) {
+        } else if (check && clears(found, stillOnStream)) {
             InterfacePrelude.cleared(STILL_SHOWN);
         }
         if (follow) pickFollowing(activity, found);
@@ -139,6 +142,11 @@ public final class InterfaceTweaks {
         }
     }
 
+    /** Whether a walk saw the screen where something still showed, now without it. */
+    static boolean clears(Found found, boolean onStream) {
+        return found.stillShown == null && (onStream ? found.stream : found.tabs);
+    }
+
     static boolean fingerOn(long now) {
         return fingerDown && now - touchedAt < FINGER_MS;
     }
@@ -150,6 +158,7 @@ public final class InterfaceTweaks {
         if (decor.getTag(FINGER_KEY) != null) return;
         decor.setTag(FINGER_KEY, Boolean.TRUE);
         Window.Callback original = window.getCallback();
+        if (original == null) return;
         window.setCallback((Window.Callback) Proxy.newProxyInstance(Window.Callback.class.getClassLoader(),
                 new Class<?>[]{Window.Callback.class}, (proxy, method, args) -> {
                     if ("dispatchTouchEvent".equals(method.getName()) && args != null && args[0] instanceof MotionEvent) {
