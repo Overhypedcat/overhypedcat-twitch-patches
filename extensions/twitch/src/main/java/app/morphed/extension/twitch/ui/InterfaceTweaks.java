@@ -72,7 +72,6 @@ public final class InterfaceTweaks {
         boolean follow = followFrom >= 0 && PatchSettings.get(PatchSettings.OPEN_FOLLOWING);
         if (follow) {
             boolean front = activity.hasWindowFocus();
-            if (front && followShownAt < 0) followShownAt = now;
             if (followOver(now, followFrom, followShownAt)) {
                 followFrom = -1; // (not shown in time: the app opened elsewhere, a stream say; nothing to pick)
                 follow = false;
@@ -90,6 +89,8 @@ public final class InterfaceTweaks {
         if (check) lastCheck = now;
         Found found = new Found(check ? leftOut : java.util.Collections.<String>emptySet());
         find(activity, root, found);
+        // (Home itself in front: the window counts from here; Settings' own focus doesn't count)
+        if (follow && (found.tab != null || found.tabs) && followShownAt < 0) followShownAt = now;
         if (found.stillShown != null) {
             stillOnStream = !found.stillShown.startsWith(HOME_PREFIX); // (the element's own screen, not what's around)
             InterfacePrelude.report(STILL_SHOWN + found.stillShown + ": its hiding didn't take");
@@ -174,7 +175,7 @@ public final class InterfaceTweaks {
     /** Whether a stream's screen lies over the middle of Home's Following tab. */
     private static boolean covered(Found found) {
         int[] at = new int[2];
-        found.tab.getLocationOnScreen(at);
+        found.tab.getLocationInWindow(at); // (the window's own coordinates, as getGlobalVisibleRect's)
         int x = at[0] + found.tab.getWidth() / 2, y = at[1] + found.tab.getHeight() / 2;
         android.graphics.Rect area = new android.graphics.Rect();
         for (View stream : found.streams) {
