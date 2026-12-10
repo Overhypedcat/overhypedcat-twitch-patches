@@ -27,7 +27,7 @@ public final class InterfaceTweaks {
     /** A layout pass of a screen's window. */
     public static void apply(Activity activity, View root) {
         dumpNow(activity, root);
-        if (followingPicked || !PatchSettings.get(PatchSettings.OPEN_FOLLOWING)) return;
+        if (followingPicked || !InterfacePrelude.patched() || !PatchSettings.get(PatchSettings.OPEN_FOLLOWING)) return;
         View tab = find(activity, root, FOLLOWING_TAB);
         if (tab != null) pickFollowing(tab);
     }

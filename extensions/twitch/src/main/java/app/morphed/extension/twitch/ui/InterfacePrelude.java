@@ -45,6 +45,8 @@ public final class InterfacePrelude {
     /** React Native's hosts seen starting, for a reload; and the script each last started with. */
     private static final List<WeakReference<Object>> HOSTS = new ArrayList<>();
     private static volatile String loaded;
+    /** Whether the Interface patch is in (it calls load): without it, nothing here or in InterfaceTweaks acts. */
+    private static volatile boolean patched;
     /** Why the last start couldn't take the script, or null: shown on the Interface page until a start takes it. */
     private static volatile String problem;
 
@@ -56,6 +58,7 @@ public final class InterfacePrelude {
      * a failure leaves Twitch's screens as they are and says why on the Interface page.
      */
     public static void load(Object reactInstance) {
+        patched = true;
         try {
             remember(host(reactInstance));
             String script = script(on(), DebugMode.isOn(App.application()));
@@ -80,6 +83,10 @@ public final class InterfacePrelude {
             Log.e(App.TAG, "Interface script failed", cause);
             DebugLog.log("Interface: script failed: " + problem);
         }
+    }
+
+    public static boolean patched() {
+        return patched;
     }
 
     /** Why the Interface changes on React Native's screens couldn't be made at the last start, or null. */

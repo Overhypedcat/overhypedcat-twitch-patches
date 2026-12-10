@@ -146,7 +146,7 @@ Patches for the Twitch Android app, applied with Morphe. They block the ads Twit
 ### P31: Interface
 - kind: page (one page, screen or window of a frontend)
 - in: P2 [Patched Twitch app]
-- does: Changes to Twitch's own screens, each off until switched on. Home and the stream screen are React Native: a script loaded before Twitch's own leaves out elements by their test id before layout, so nothing leaves a gap, and closing the page after a change restarts those screens with it. The gift and subscribe buttons over the video are an element of full screen's layout with chat beside it, left out the same way. Home's Following tab is tapped once a start.
+- does: Changes to Twitch's own screens, each off until switched on; added by a patch of its own (Interface), which can be left out in Morphe. Home and the stream screen are React Native: a script loaded before Twitch's own leaves out elements by their test id before layout, so nothing leaves a gap, and closing the page after a change restarts those screens with it. The gift and subscribe buttons over the video are an element of full screen's layout with chat beside it, left out the same way. Home's Following tab is tapped once a start.
 - shows: Switches: Hide stories, Open on Following, Hide gift and subscribe beside full screen chat, Hide banners above chat (top gifters, hype train, predictions, polls, the pinned message; upright and in full screen), Hide on-screen celebrations (and power-up message effects)
 - actions: Switch each change on or off
 
