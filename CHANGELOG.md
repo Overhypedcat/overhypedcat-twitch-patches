@@ -1,3 +1,9 @@
+## [4.10.0-dev.3](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.10.0-dev.2...v4.10.0-dev.3) (2026-12-14)
+
+### New Features
+
+* the quality unlock moves to another VPN server when one is too slow, and the backup's ad label goes once the ad is past ([c56337f](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/c56337fd032a0c4f947f465859a09d9d208ec68e))
+
 ## [4.10.0-dev.2](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.10.0-dev.1...v4.10.0-dev.2) (2026-12-14)
 
 ### Bug Fixes

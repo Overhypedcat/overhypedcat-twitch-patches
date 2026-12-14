@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-14T13:48:25",
-  "description": "## [4.10.0-dev.2](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.10.0-dev.1...v4.10.0-dev.2) (2026-12-14)\n\n### Bug Fixes\n\n* Hide chat mode messages also removes the snackbar box the message sits in ([3429091](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/34290917aa39e88eae54a869ce3bac3f9e9126f5))",
-  "download_url": "https://github.com/Overhypedcat/overhypedcat-twitch-patches/releases/download/v4.10.0-dev.2/patches-4.10.0-dev.2.mpp",
+  "created_at": "2026-12-14T16:26:20",
+  "description": "## [4.10.0-dev.3](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.10.0-dev.2...v4.10.0-dev.3) (2026-12-14)\n\n### New Features\n\n* the quality unlock moves to another VPN server when one is too slow, and the backup's ad label goes once the ad is past ([c56337f](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/c56337fd032a0c4f947f465859a09d9d208ec68e))",
+  "download_url": "https://github.com/Overhypedcat/overhypedcat-twitch-patches/releases/download/v4.10.0-dev.3/patches-4.10.0-dev.3.mpp",
   "signature_download_url": "",
-  "version": "4.10.0-dev.2"
+  "version": "4.10.0-dev.3"
 }
