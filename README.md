@@ -59,7 +59,7 @@ lock and a few player options.
 |----------|----------------|-----------|
 | [Block ad servers](#block-ad-servers) | Blocks Twitch's banner, display and feed ads (edge.ads.twitch.tv) and its tracking servers inside the app. |  |
 | [Block client-side ads](#block-client-side-ads) | Makes the app treat every ad eligibility check like a Turbo viewer, so it never starts the ads it plays itself (a black screen while their ad server is blocked). |  |
-| [Block stream ads](#block-stream-ads) | Replaces ad-laden live playlists with ad-free ones from other player types, and strips ad segments when no clean playlist exists. |  |
+| [Block stream ads](#block-stream-ads) | Replaces ad-laden live playlists with ad-free ones from other player types, and serves the ad empty when no clean playlist exists, so the stream holds its last picture. |  |
 | [Highest quality](#highest-quality) | Adds a Highest quality switch to the video player's Options: with it on, every stream starts at its highest quality instead of Auto. A quality chosen afterwards stays as chosen. |  |
 | [Interface](#interface) | Adds an Interface row to Patch settings with switches, all off until switched on, that hide the stories on Home, the banners above chat (top gifters, hype train, predictions, polls, the pinned message), the gift and subscribe buttons beside full screen chat, on-screen celebrations, and the message that names chat's layout when a double tap switches it, and that open the app on Home's Following tab. |  |
 | [Patch settings](#patch-settings) | Adds a Patch settings group to the app's Settings (VPN servers for the quality unlock, and Debug mode: a live log window and a log file in Downloads), and the patches' switches to the video player's Options. |  |
@@ -114,7 +114,8 @@ video player is Amazon IVS, whose classes the extension compiles against through
   player controls, found by their test ids and resource ids. They follow the controls on every frame.
 - **Interface.** A short script runs before Twitch's React Native script and wraps React's element creation, so an
   element whose test id is switched off is never made and leaves no gap; the chat layout message is left out by its
-  text, as an element and as a ToastAndroid toast. Closing the Interface page after a change
+  text, as an element and as a ToastAndroid toast, together with the snackbar it sits in (drawn right after it;
+  other snackbars stay). Closing the Interface page after a change
   restarts React Native's screens with the new script. The gift and subscribe buttons beside full screen chat are
   their own element of that layout. The Following tab is tapped once a start.
 

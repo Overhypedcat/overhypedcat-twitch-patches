@@ -21,7 +21,7 @@ public class InterfacePreludeTest {
             assertTrue(rule[0], PatchSettings.INTERFACE.contains(rule[0]));
             assertTrue("a rule leaves something out", rule.length > 1);
             for (int i = 1; i < rule.length; i++) {
-                assertTrue(rule[i], rule[i].length() > 1 && "=^~\"".indexOf(rule[i].charAt(0)) >= 0);
+                assertTrue(rule[i], rule[i].length() > 1 && "=^~\">".indexOf(rule[i].charAt(0)) >= 0);
             }
         }
     }
@@ -129,6 +129,35 @@ public class InterfacePreludeTest {
                     "  R.createElement('Text',null,'Changed to Chat Overlay'),j.jsx('Text',{children:'No Chat'}),R.createElement('Text',null,'hi')];",
                     "shown.join(',')+'|'+out.map(function(e){return e===null?'-':e.t;}).join(',')"));
             assertEquals("Copied|-,-,-,Text,Text", result);
+        } finally {
+            PatchSettings.setForTest(true, false);
+        }
+    }
+
+    @Test
+    public void theChatModeMessagesSnackbarGoesWithItAndOtherSnackbarsStay() {
+        PatchSettings.setForTest(true, false);
+        try {
+            PatchSettings.set(PatchSettings.HIDE_CHAT_MODE_MESSAGE, true);
+            String result = run(InterfacePrelude.script(InterfacePrelude.on(), false), String.join("\n",
+                    "var mods={};function define(f,id){mods[id]={f:f};}",
+                    "function req(id){var m=mods[id];if(!m.e){var mo={exports:{}};m.f(globalThis,req,null,null,mo,mo.exports,[]);m.e=mo.exports;}return m.e;}",
+                    "globalThis.__d=define;",
+                    "__d(function(g,r,d,a,module,exports){exports.jsx=function(t,p){return {t:t,p:p};};exports.jsxs=exports.jsx;},1);",
+                    "var j=req(1);",
+                    // (as Twitch draws a snackbar: its action, icon and message, then the box holding them)
+                    "function snackbar(text,between){var made=[j.jsx('Pressable',{testID:'snackbar-action'}),",
+                    "  j.jsx('Icon',{testID:'snackbar-toast-icon'}),j.jsx('Text',{testID:'snackbar-toast-message',children:text})];",
+                    "  for(var i=0;i<between;i++)made.push(j.jsx('View',{}));",
+                    "  made.push(j.jsxs('View',{testID:'snackbar-toast',children:made.slice()}));",
+                    "  return made.map(function(e){return e===null?'-':e.t;}).join(',');}",
+                    "[snackbar('Changed to No Chat',0),snackbar('Copied to clipboard',0),snackbar('Changed to Column Chat',9),",
+                    "  snackbar('Copied to clipboard',0)].join('|')+'|'+logs.filter(function(l){return /box/.test(l);}).length"));
+            assertEquals("Pressable,Icon,-,-"
+                    + "|Pressable,Icon,Text,View"
+                    + "|Pressable,Icon,-,View,View,View,View,View,View,View,View,View,View" // (too far after it: not its box)
+                    + "|Pressable,Icon,Text,View"
+                    + "|1", result);
         } finally {
             PatchSettings.setForTest(true, false);
         }
