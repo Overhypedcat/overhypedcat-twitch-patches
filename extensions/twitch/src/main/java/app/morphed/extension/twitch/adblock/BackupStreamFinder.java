@@ -596,7 +596,7 @@ public final class BackupStreamFinder {
     }
 
     /** The app's own usher URL with the token and signature swapped for the backup ones. */
-    static String usherUrl(String masterUrl, AccessTokenClient.Token token) {
+    public static String usherUrl(String masterUrl, AccessTokenClient.Token token) {
         int queryStart = masterUrl.indexOf('?');
         String base = queryStart >= 0 ? masterUrl.substring(0, queryStart) : masterUrl;
         StringBuilder query = new StringBuilder();

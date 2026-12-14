@@ -22,7 +22,8 @@ lock and a few player options.
   what went over it.
 - **Quality unlock.** Plays streams in the higher qualities (such as 1440p) that Twitch offers only in some
   countries, through your own WireGuard VPN server. Only the streams that gain a quality go through it, and an
-  unlocked stream keeps its quality through player reloads and ad breaks.
+  unlocked stream keeps its quality through player reloads and ad breaks. Switched on, it loads the stream on screen
+  again, so the higher qualities come at once.
 - **Highest quality.** Every stream starts at its highest quality instead of Auto; a quality picked by hand
   afterwards stays.
 - **Screen lock.** In full screen, a padlock in the player's controls hides them at once and ignores touches until
@@ -32,8 +33,9 @@ lock and a few player options.
   the VPN servers, Interface and Debug mode.
 - **Interface.** Switches, all off until switched on, that hide the stories on Home, the banners above chat (top
   gifters, hype train, predictions, polls, the pinned message), the gift and subscribe buttons over the video in full
-  screen with chat open, and on-screen celebrations and message effects, and that open the app on Home's Following
-  tab.
+  screen with chat open, on-screen celebrations and message effects, and the "Changed to No Chat" message a double
+  tap on the stream gives as it switches chat's layout, and that open the app on Home's Following tab. Each switch
+  says what it does under its name.
 - **Debug mode.** Shows what the patches do in a movable, foldable window and writes everything, including the
   video player's connections, the video's state and the phone's load, to
   `Downloads/TwitchMorphed-log-<date>.txt` for problem reports. Access tokens are removed from the log. It stays on
@@ -59,7 +61,7 @@ lock and a few player options.
 | [Block client-side ads](#block-client-side-ads) | Makes the app treat every ad eligibility check like a Turbo viewer, so it never starts the ads it plays itself (a black screen while their ad server is blocked). |  |
 | [Block stream ads](#block-stream-ads) | Replaces ad-laden live playlists with ad-free ones from other player types, and strips ad segments when no clean playlist exists. |  |
 | [Highest quality](#highest-quality) | Adds a Highest quality switch to the video player's Options: with it on, every stream starts at its highest quality instead of Auto. A quality chosen afterwards stays as chosen. |  |
-| [Interface](#interface) | Adds an Interface row to Patch settings with switches, all off until switched on, that hide the stories on Home, the banners above chat (top gifters, hype train, predictions, polls, the pinned message), the gift and subscribe buttons beside full screen chat, and on-screen celebrations, and that open the app on Home's Following tab. |  |
+| [Interface](#interface) | Adds an Interface row to Patch settings with switches, all off until switched on, that hide the stories on Home, the banners above chat (top gifters, hype train, predictions, polls, the pinned message), the gift and subscribe buttons beside full screen chat, on-screen celebrations, and the message that names chat's layout when a double tap switches it, and that open the app on Home's Following tab. |  |
 | [Patch settings](#patch-settings) | Adds a Patch settings group to the app's Settings (VPN servers for the quality unlock, and Debug mode: a live log window and a log file in Downloads), and the patches' switches to the video player's Options. |  |
 | [Patch switches in the vertical view](#patch-switches-in-the-vertical-view) | Adds a Patches row to the video player's Options in the vertical view, which opens the patches' switches (the vertical view's Options can't hold them itself). |  |
 | [Quality unlock](#quality-unlock) | Unlocks the higher qualities (1440p) Twitch offers only in some countries: a stream's playlist is also asked for through your WireGuard VPN server, and when it offers more, that stream plays through the VPN. Nothing else in the app uses it. Servers are added in Settings, Patch settings. |  |
@@ -106,11 +108,13 @@ video player is Amazon IVS, whose classes the extension compiles against through
   and TLS stack runs inside the app, so no Android VPN permission is used. A stream's master playlist (its list of
   qualities) is also asked for through the tunnel; when it offers more, that stream's requests go through it, and
   the ad blocker asks for that stream's ad-free copies through it too. A stream that gained nothing is asked again
-  after 5 minutes (1 minute after a failure).
+  after 5 minutes (1 minute after a failure). Switching it on loads the watched stream again through IVS's own
+  load, with its own address while its token has a minute left, else with a new token of the same player type.
 - **Player UI.** The screen lock, song pill and switches are added as views into Twitch's React Native and native
   player controls, found by their test ids and resource ids. They follow the controls on every frame.
 - **Interface.** A short script runs before Twitch's React Native script and wraps React's element creation, so an
-  element whose test id is switched off is never made and leaves no gap. Closing the Interface page after a change
+  element whose test id is switched off is never made and leaves no gap; the chat layout message is left out by its
+  text, as an element and as a ToastAndroid toast. Closing the Interface page after a change
   restarts React Native's screens with the new script. The gift and subscribe buttons beside full screen chat are
   their own element of that layout. The Following tab is tapped once a start.
 

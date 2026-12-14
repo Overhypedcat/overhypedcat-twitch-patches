@@ -101,11 +101,13 @@ public final class QualityUnlock {
             if (!on) {
                 DECIDED.clear();
                 forgetAddresses();
+                StreamReload.switchedOff();
                 BACKGROUND.execute(QualityUnlock::closeTunnel); // (closing sends packets: never on the main thread)
                 publish(new Status(null, false));
             } else {
                 serversFailedAt = 0;
                 publish(idle());
+                StreamReload.switchedOn(BACKGROUND); // (the stream on screen loaded again, through the unlock)
             }
         });
         BACKGROUND.scheduleWithFixedDelay(QualityUnlock::tidy, 1, 1, TimeUnit.MINUTES);
@@ -122,6 +124,11 @@ public final class QualityUnlock {
         VpnServers made = new VpnServers(folder);
         if (context != null) servers = made; // one instance: its locks keep adds and reads apart
         return made;
+    }
+
+    /** A problem the reload of the stream ran into, on the unlock's line (cleared by the next stream's decision). */
+    static void reloadFailed(String why) {
+        publish(new Status(why, true));
     }
 
     public static Status status() {
