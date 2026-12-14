@@ -1,3 +1,10 @@
+## [4.10.0-dev.1](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.9.1...v4.10.0-dev.1) (2026-12-14)
+
+### New Features
+
+* ads with no ad-free feed are served empty: the stream holds its last picture, nothing covers the player ([3655315](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/365531554f9010439cff4d54edea2a7a53a48552))
+* Interface hides the chat mode message, each switch says what it does, and the quality unlock reloads the stream ([633cea4](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/633cea43817db0ed360b3c0a5513dd6aefbbe1e4))
+
 ## [4.9.1](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.9.0...v4.9.1) (2026-12-12)
 
 ### Bug Fixes
