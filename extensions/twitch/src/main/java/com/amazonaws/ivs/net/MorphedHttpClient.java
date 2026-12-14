@@ -277,6 +277,13 @@ public final class MorphedHttpClient implements HttpClient {
             // IVS gives its timeout in seconds.
             answer = web.send(Web.Request.get(url).timeout(Math.max(5000, request.getTimeout() * 1000)));
         } catch (Exception e) {
+            if (!QualityUnlock.isCurrent(web)) {
+                // Through a tunnel left behind (the stream moved to another server, or left a slow one): only this
+                // request goes direct, the stream's way now isn't in question.
+                DebugLog.log("Quality unlock: " + UrlKey.of(url) + " failed through a tunnel left behind, asked directly");
+                direct(request, callback, url, start, false, StreamAdsPatch.shouldInspect(url), false);
+                return;
+            }
             tunnelFallback(request, callback, url, start, Messages.of(e));
             return;
         }
@@ -285,7 +292,8 @@ public final class MorphedHttpClient implements HttpClient {
         boolean playlist = url.contains(".m3u8");
         if (playlist && answer.ok()) {
             String text = new String(body, StandardCharsets.UTF_8);
-            QualityUnlock.learnAddresses(text);
+            // (one through a tunnel left behind names nothing for the tunnel: its pieces go the stream's way now)
+            if (QualityUnlock.isCurrent(web)) QualityUnlock.tunneledPlaylist(url, text);
             if (StreamAdsPatch.shouldInspect(url)) {
                 String rewritten = StreamAdsPatch.process(url, text);
                 if (rewritten != null && !rewritten.equals(text)) body = rewritten.getBytes(StandardCharsets.UTF_8);

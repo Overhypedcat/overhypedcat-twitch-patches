@@ -45,23 +45,33 @@ final class StreamReload {
     private StreamReload() {
     }
 
+    static final String TO_UNLOCK = "reopen it to see the unlocked qualities";
+
     static void switchedOn(ScheduledExecutorService background) {
         int mine = SWITCHES.incrementAndGet();
-        attempt(background, mine, 0, SETTLE_MS);
+        attempt(background, mine, 0, SETTLE_MS, TO_UNLOCK);
     }
 
-    private static void attempt(ScheduledExecutorService background, int mine, int tries, long afterMs) {
+    /**
+     * The stream on screen loaded again now, its list of qualities decided afresh (the unlock left a slow VPN, or
+     * tries again after one). orElse: what the viewer can do if that fails.
+     */
+    static void again(ScheduledExecutorService background, String orElse) {
+        int mine = SWITCHES.incrementAndGet();
+        attempt(background, mine, 0, 0, orElse);
+    }
+
+    private static void attempt(ScheduledExecutorService background, int mine, int tries, long afterMs, String orElse) {
         background.schedule(() -> {
             if (!current(mine)) return;
             try {
-                reload(mine);
+                reload(mine, orElse);
             } catch (Throwable t) {
                 DebugLog.log("Quality unlock: reloading the stream failed: " + t);
                 if (tries < RETRY_MS.length) {
-                    attempt(background, mine, tries + 1, RETRY_MS[tries]);
+                    attempt(background, mine, tries + 1, RETRY_MS[tries], orElse);
                 } else if (current(mine)) {
-                    QualityUnlock.reloadFailed("Couldn't load the stream again (" + Messages.of(t)
-                            + "), reopen it to see the unlocked qualities");
+                    QualityUnlock.reloadFailed("Couldn't load the stream again (" + Messages.of(t) + "), " + orElse);
                 }
             }
         }, afterMs, TimeUnit.MILLISECONDS);
@@ -76,7 +86,7 @@ final class StreamReload {
         SWITCHES.incrementAndGet();
     }
 
-    private static void reload(int mine) throws java.io.IOException {
+    private static void reload(int mine, String orElse) throws java.io.IOException {
         String url = Watching.watchedUrl();
         String channel = url == null ? null : QualityUnlock.channelOf(url);
         if (channel == null) { // (nothing live on screen: the next stream opened goes through the unlock anyway)
@@ -113,13 +123,12 @@ final class StreamReload {
                 // (Player.load(Uri): IVS's own, found by name; the stubs it's compiled against have no Android classes)
                 player.getClass().getMethod("load", Uri.class).invoke(player, Uri.parse(address));
                 if (playing) player.play(); // (a paused stream stays paused)
-                DebugLog.log("Quality unlock: " + channel + " loaded again to take the unlocked qualities");
+                DebugLog.log("Quality unlock: " + channel + " loaded again");
             } catch (Throwable t) {
                 if (!current(mine)) return;
                 if (t instanceof java.lang.reflect.InvocationTargetException && t.getCause() != null) t = t.getCause();
                 DebugLog.log("Quality unlock: loading the stream again failed: " + t);
-                QualityUnlock.reloadFailed("Couldn't load the stream again (" + Messages.of(t)
-                        + "), reopen it to see the unlocked qualities");
+                QualityUnlock.reloadFailed("Couldn't load the stream again (" + Messages.of(t) + "), " + orElse);
             }
         });
     }

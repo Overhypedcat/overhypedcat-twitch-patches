@@ -84,6 +84,15 @@ public final class StreamAdsPatch {
         }
     }
 
+    /** Whether an ad break is on in the stream watched (its waiting isn't the connection's doing then). */
+    public static boolean inBreak() {
+        try {
+            return Included.adBlock() && PatchSettings.adBlock() && AD_BLOCKER.inBreak();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     /** Called as the first player HTTP client is made, so the label is ready before the first ad. */
     public static void prepare() {
         INDICATOR.prepare();

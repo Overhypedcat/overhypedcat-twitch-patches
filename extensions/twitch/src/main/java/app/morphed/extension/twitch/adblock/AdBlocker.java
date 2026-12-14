@@ -186,6 +186,15 @@ public final class AdBlocker {
         return false;
     }
 
+    /** Whether the stream watched is in an ad break now (its playlist carries ad markers, and it's still polled). */
+    public boolean inBreak() {
+        long now = clock.getAsLong();
+        for (StreamSession session : sessionsByVariant.values()) {
+            if (!session.quiet && session.inAdBreak && now - session.lastSeen < WATCHING_MS) return true;
+        }
+        return false;
+    }
+
     public boolean isKnownMediaPlaylist(String url) {
         return sessionsByVariant.containsKey(UrlKey.of(url));
     }
@@ -458,7 +467,13 @@ public final class AdBlocker {
             quality.cleanPolls = 0;
             if (backup != null) {
                 logger.log("Serving " + backup.playerType + " " + backup.resolution + " instead" + searchNote);
-                breaks.onBlocking(qualityLabel(backup.resolution));
+                if (newest == null || newest.isAd()) {
+                    breaks.onBlocking(qualityLabel(backup.resolution));
+                } else {
+                    // The ad's over at the live edge (Twitch lists its segments up to ~30 s more): the label goes, the
+                    // copy plays on to the hand-back so the player's numbering carries on.
+                    breaks.onHoldOver();
+                }
                 MediaPlaylist backupPlaylist = MediaPlaylist.parse(backup.playlist, backup.url);
                 return stitcher.process(backupPlaylist, backup.playlist, "backup:" + backup.playerType);
             }

@@ -169,6 +169,26 @@ public class AdBlockerTest {
     }
 
     @Test
+    public void theLabelGoesOnceTheAdIsPastWhileTheCopyPlaysOnToTheHandBack() {
+        backupHasAds("site", false);
+        blocker.process(NATIVE_1080, Playlists.media("n", 100, "llll", false));
+        blocker.process(NATIVE_1080, Playlists.media("n", 102, "llaa", true));
+
+        // The ad's segments still listed, the newest the stream's own again.
+        http.getResponses.put("site-1080.m3u8", Playlists.media("site", 103, "llll", false));
+        String out = blocker.process(NATIVE_1080, Playlists.media("n", 104, "aall", true));
+
+        assertEquals(Collections.singletonList("blocking 1080p"), notices);
+        assertEquals(1, holdsOver);
+        // (still the copy: handed back once the ad's segments are gone)
+        assertTrue(out.contains(Playlists.segment("site", 106)));
+
+        // Another ad at the live edge: the label is back.
+        blocker.process(NATIVE_1080, Playlists.media("n", 106, "llla", true));
+        assertEquals(Arrays.asList("blocking 1080p", "blocking 1080p"), notices);
+    }
+
+    @Test
     public void breakEndsWhenAdSegmentsAreGoneEvenIfMarkersLinger() {
         backupHasAds("site", false);
         blocker.process(NATIVE_1080, Playlists.media("n", 100, "llll", false));

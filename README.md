@@ -8,7 +8,8 @@ lock and a few player options.
 
 - **Ad blocker.** Live streams play without the ads Twitch stitches into them, and the main page shows no banner
   or feed ads. While an ad is being skipped, a small label on the video says so ("Blocking ads (480p)" while the
-  stream comes from an ad-free source, "Ad blocked" when an ad the app plays itself is stopped). When no ad-free
+  stream comes from an ad-free source, until the ad is past at the live edge; "Ad blocked" when an ad the app plays
+  itself is stopped). When no ad-free
   source exists, the ad is served empty and the stream holds on its last picture, silent, until the ad is over; the label
   says so with the time left ("No ad-free feed found, ad ends in 1:23"), counting down only. Nothing covers the
   player: its controls stay usable. The Options count the ad breaks blocked since install.
@@ -23,7 +24,9 @@ lock and a few player options.
 - **Quality unlock.** Plays streams in the higher qualities (such as 1440p) that Twitch offers only in some
   countries, through your own WireGuard VPN server. Only the streams that gain a quality go through it, and an
   unlocked stream keeps its quality through player reloads and ad breaks. Switched on, it loads the stream on screen
-  again, so the higher qualities come at once.
+  again, so the higher qualities come at once. When a VPN server is too slow for the stream and it keeps running out
+  of video, the stream moves to your next server without a reload; with no other server fast enough, it plays
+  Twitch's own qualities and the unlock tries again 10 minutes later.
 - **Highest quality.** Every stream starts at its highest quality instead of Auto; a quality picked by hand
   afterwards stays.
 - **Screen lock.** In full screen, a padlock in the player's controls hides them at once and ignores touches until
@@ -110,6 +113,11 @@ video player is Amazon IVS, whose classes the extension compiles against through
   the ad blocker asks for that stream's ad-free copies through it too. A stream that gained nothing is asked again
   after 5 minutes (1 minute after a failure). Switching it on loads the watched stream again through IVS's own
   load, with its own address while its token has a minute left, else with a new token of the same player type.
+  Twice a second the player's state is read: 5 s of buffering within 30 s, after it played and outside an ad break,
+  marks the server slow for 10 minutes (unless the playlist itself got nothing new for 2 s or more: the streamer's
+  side stalled). The next server is connected beside the slow one, checked to offer the same qualities, and swapped
+  in; the stream's playlists and video load through any server, so the player carries on. A move is not blamed on the
+  next server for 30 s.
 - **Player UI.** The screen lock, song pill and switches are added as views into Twitch's React Native and native
   player controls, found by their test ids and resource ids. They follow the controls on every frame.
 - **Interface.** A short script runs before Twitch's React Native script and wraps React's element creation, so an
