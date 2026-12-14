@@ -197,6 +197,15 @@ public final class StreamAdsPatch {
     }
 
     /** The playlist to give the player, or the original body if anything goes wrong. */
+    /** The empty MP4 a player request for url is answered with (an ad segment with no ad-free copy), or null. */
+    public static byte[] blankAnswer(String url) {
+        try {
+            return Included.adBlock() && PatchSettings.adBlock() ? AD_BLOCKER.blankAnswer(url) : null;
+        } catch (Throwable t) {
+            return null; // (the segment is then asked for as it is)
+        }
+    }
+
     public static String process(String url, String body) {
         try {
             int fakeAd = fakeAdSegments();
@@ -290,20 +299,15 @@ public final class StreamAdsPatch {
         AdBlocker.BreakListener breaks = new AdBlocker.BreakListener() {
             @Override
             public void onBlocking(String quality) {
-                AdBlockStatus.blocking(quality);
-                INDICATOR.show(quality);
+                String shown = quality == null ? "audio only" : quality; // (an ad-free copy of the sound alone)
+                AdBlockStatus.blocking(shown);
+                INDICATOR.show(shown);
             }
 
             @Override
             public void onWaiting(long adLeftMs, boolean searching) {
                 AdBlockStatus.blocking(null);
                 INDICATOR.waiting(adLeftMs, searching);
-            }
-
-            @Override
-            public void onAdPlaying(long adLeftMs) {
-                AdBlockStatus.adPlays();
-                INDICATOR.adPlaying(adLeftMs);
             }
 
             @Override

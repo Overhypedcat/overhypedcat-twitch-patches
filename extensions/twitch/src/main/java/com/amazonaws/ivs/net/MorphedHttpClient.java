@@ -128,6 +128,12 @@ public final class MorphedHttpClient implements HttpClient {
         boolean preview = channel != null && StreamAdsPatch.isPreview(url);
         if (!preview) noteStream(url, channel);
         Watching.request(url);
+        byte[] blank = StreamAdsPatch.blankAnswer(url);
+        if (blank != null) {
+            // An ad segment with no ad-free copy: answered empty, never asked for (the player holds its last picture).
+            EXECUTOR.execute(() -> answerBlank(request, callback, url, blank, start));
+            return;
+        }
         if (QualityUnlock.routes(url)) {
             // The video of an unlocked stream: through the VPN tunnel, like the playlist it came from.
             EXECUTOR.execute(() -> viaTunnel(request, callback, url, start));
@@ -136,6 +142,27 @@ public final class MorphedHttpClient implements HttpClient {
         boolean unlock = channel != null && !preview && Included.qualityUnlock()
                 && PatchSettings.qualityUnlock();
         direct(request, callback, url, start, unlock, StreamAdsPatch.shouldInspect(url), !preview && isStreamList(url, channel));
+    }
+
+    /** Answers request with the empty MP4 in place of an ad segment, as the player's own clients answer. */
+    private static void answerBlank(Request request, ResponseCallback callback, String url, byte[] blank, long start) {
+        synchronized (request.lock()) {
+            if (request.isCancelled()) return;
+            try {
+                Response response = new Response(200, url);
+                response.setHeader("Content-Type", "video/mp4");
+                response.setHeader("Content-Length", String.valueOf(blank.length));
+                response.setConsumer(EXECUTOR, new BytesConsumer(request, blank));
+                callback.onResponse(response);
+            } catch (Throwable t) {
+                Log.e(App.TAG, "Answering an ad segment empty failed", t);
+                callback.onError(t instanceof Exception ? (Exception) t : new RuntimeException(t));
+                return;
+            }
+        }
+        if (DebugLog.isOn()) {
+            DebugLog.log("Ad segment " + UrlKey.of(url) + " answered empty in " + (SystemClock.elapsedRealtime() - start) + "ms");
+        }
     }
 
     /** A stream's playlist list (live or a past broadcast): the one opened to watch, unless it's a preview's. */
