@@ -1,3 +1,9 @@
+## [4.10.0-dev.2](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.10.0-dev.1...v4.10.0-dev.2) (2026-12-14)
+
+### Bug Fixes
+
+* Hide chat mode messages also removes the snackbar box the message sits in ([3429091](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/34290917aa39e88eae54a869ce3bac3f9e9126f5))
+
 ## [4.10.0-dev.1](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.9.1...v4.10.0-dev.1) (2026-12-14)
 
 ### New Features
