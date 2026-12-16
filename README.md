@@ -94,6 +94,8 @@ video player is Amazon IVS, whose classes the extension compiles against through
   playing and after each break, ahead of its breaks (a token asked inside a break brings a pre-roll of its own), asked
   again 30 s after a failure and renewed after 10 minutes, outside breaks. Debug mode logs what Twitch made of each token ask (logged in, its
   ad flags), never the login itself.
+  Stream previews are left alone. One that goes on as the stream watched (Twitch plays the channel it preloaded for
+  Home in the preview's own player) is taken over once it plays with sound, by song removal too, without a reload.
   Playlists without ads are handed on as Twitch sent them. Ad and tracking servers are refused in the app's DNS
   lookup, and the app's own ad eligibility check is made to answer as for a Turbo viewer.
 - **Song removal.** The audio renderer is hooked. Shazam identifies the song, a clean copy is downloaded from
@@ -112,7 +114,8 @@ video player is Amazon IVS, whose classes the extension compiles against through
   qualities) is also asked for through the tunnel; when it offers more, that stream's requests go through it, and
   the ad blocker asks for that stream's ad-free copies through it too. A stream that gained nothing is asked again
   after 5 minutes (1 minute after a failure). Switching it on loads the watched stream again through IVS's own
-  load, with its own address while its token has a minute left, else with a new token of the same player type.
+  load, with its own address while its token has a minute left, else with a new token of the same player type. A
+  stream tapped on Home can go on in its preview's player; it is loaded with a new token of the app's own player.
   Twice a second the player's state is read: 5 s of buffering within 30 s, after it played and outside an ad break,
   marks the server slow for 10 minutes (unless the playlist itself got nothing new for 2 s or more: the streamer's
   side stalled). The next server is connected beside the slow one, checked to offer the same qualities, and swapped
