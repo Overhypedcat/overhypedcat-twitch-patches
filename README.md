@@ -24,7 +24,8 @@ lock and a few player options.
 - **Quality unlock.** Plays streams in the higher qualities (such as 1440p) that Twitch offers only in some
   countries, through your own WireGuard VPN server. Only the streams that gain a quality go through it, and an
   unlocked stream keeps its quality through player reloads and ad breaks. Switched on, it loads the stream on screen
-  again, so the higher qualities come at once. When a VPN server is too slow for the stream and it keeps running out
+  again, so the higher qualities come at once. A stream tapped right after Twitch starts, which goes on from its
+  preview, is loaded again once by itself when it has a higher quality to gain. When a VPN server is too slow for the stream and it keeps running out
   of video, the stream moves to your next server without a reload; with no other server fast enough, it plays
   Twitch's own qualities and the unlock tries again 10 minutes later.
 - **Highest quality.** Every stream starts at its highest quality instead of Auto; a quality picked by hand
@@ -116,6 +117,8 @@ video player is Amazon IVS, whose classes the extension compiles against through
   after 5 minutes (1 minute after a failure). Switching it on loads the watched stream again through IVS's own
   load, with its own address while its token has a minute left, else with a new token of the same player type. A
   stream tapped on Home can go on in its preview's player; it is loaded with a new token of the app's own player.
+  With the unlock already on, such a stream is asked for through the tunnel while it plays, and loaded again only when
+  that offers more.
   Twice a second the player's state is read: 5 s of buffering within 30 s, after it played and outside an ad break,
   marks the server slow for 10 minutes (unless the playlist itself got nothing new for 2 s or more: the streamer's
   side stalled). The next server is connected beside the slow one, checked to offer the same qualities, and swapped

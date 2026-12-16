@@ -12,6 +12,8 @@ public final class LoadedStream {
         final String list;
         /** It was taken as the stream watched, and its player wasn't muted since (main thread only). */
         boolean watched;
+        /** The quality unlock couldn't load it again (paused, say): asked again once it plays (main thread only). */
+        boolean unlockPending;
 
         Preview(String url, String list) {
             this.url = url;

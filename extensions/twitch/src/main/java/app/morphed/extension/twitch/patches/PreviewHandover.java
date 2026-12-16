@@ -10,7 +10,8 @@ import app.morphed.extension.twitch.unlock.QualityUnlock;
  * A stream preview that becomes the stream watched: Twitch loads a muted preview of Home's top channel as it starts,
  * and a tap on that channel goes on in the preview's player, with nothing asked for anew. Previews are left alone by
  * the ad blocker and song removal, so such a stream is handed to them here, as it plays (no reload): looked at with
- * each playlist its player asks for, about every 2 seconds. Muted again, it's a preview again.
+ * each playlist its player asks for, about every 2 seconds. Muted again, it's a preview again. The quality unlock, when
+ * on, loads it again if that brings a higher quality.
  */
 public final class PreviewHandover {
     enum Step { NONE, TAKE, LEAVE }
@@ -35,7 +36,11 @@ public final class PreviewHandover {
             }
             boolean plays = state == Player.State.PLAYING || state == Player.State.BUFFERING;
             Step step = step(preview.watched, muted, plays, Watching.active());
-            if (step == Step.NONE) return;
+            boolean unlock = unlockNow(step, preview.unlockPending, muted, plays);
+            if (step == Step.NONE) {
+                if (unlock) unlock(preview);
+                return;
+            }
             preview.watched = step == Step.TAKE;
             if (step == Step.LEAVE) {
                 StreamAdsPatch.previewLeft(preview.url);
@@ -46,7 +51,18 @@ public final class PreviewHandover {
             StreamAdsPatch.previewWatched(preview.url, preview.list);
             Watching.opened(preview.url, preview.list);
             if (channel != null) SongRemoval.stream("channel:" + channel);
+            if (unlock) unlock(preview);
         });
+    }
+
+    private static void unlock(LoadedStream.Preview preview) {
+        preview.unlockPending = false;
+        QualityUnlock.previewWatched(preview.url, preview.list, () -> preview.unlockPending = true);
+    }
+
+    /** Whether the quality unlock is asked now: as the preview is taken, or later when it couldn't load it then. */
+    static boolean unlockNow(Step step, boolean pending, boolean muted, boolean plays) {
+        return step == Step.TAKE || (pending && plays && !muted);
     }
 
     /**

@@ -5,6 +5,8 @@ import static app.morphed.extension.twitch.patches.PreviewHandover.Step.NONE;
 import static app.morphed.extension.twitch.patches.PreviewHandover.Step.TAKE;
 import static app.morphed.extension.twitch.patches.PreviewHandover.step;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -22,6 +24,15 @@ public class PreviewHandoverTest {
         assertEquals(NONE, step(true, false, true, true));
         assertEquals("paused", NONE, step(true, false, false, false));
         assertEquals("another stream was watched since", TAKE, step(true, false, true, false));
+    }
+
+    @Test
+    public void theUnlockIsAskedOnceAndAgainOnlyWhenItCouldNotLoadTheStream() {
+        assertTrue(PreviewHandover.unlockNow(TAKE, false, false, true));
+        assertFalse("already asked", PreviewHandover.unlockNow(NONE, false, false, true));
+        assertFalse("still paused", PreviewHandover.unlockNow(NONE, true, false, false));
+        assertFalse("muted", PreviewHandover.unlockNow(NONE, true, true, true));
+        assertTrue("plays again", PreviewHandover.unlockNow(NONE, true, false, true));
     }
 
     @Test
