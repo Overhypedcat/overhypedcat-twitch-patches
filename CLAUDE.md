@@ -27,11 +27,11 @@ file holds what is specific to this project.
   test task rebuilds the bundle without the Android code); result `patches/build/libs/patches-<version>.mpp`.
 - Needs JDK 21, the Android SDK, and `GITHUB_ACTOR`/`GITHUB_TOKEN` with `read:packages`.
 - Releases are made by semantic-release in CI (`.releaserc`, `.github/workflows/release.yml`): a `feat:`/`fix:` push
-  to `dev` makes a pre-release (`vX.Y.Z-dev.N`), to `main` a release. CI adds a `chore: Release ... [skip ci]` commit,
+  to `dev` makes a pre-release (`vX.Y.Z-dev.N`), to `main` a release. CI adds a `chore: Release ...` commit,
   so fetch and rebase before pushing.
 - To release: wait for every review, push `dev`, wait for its pre-release, then `git push origin origin/dev:main`.
-  When that push's head is a `[skip ci]` commit, no run starts: then start it with `gh workflow run release.yml --ref main`
-  (check `gh run list` first; a head without `[skip ci]` starts one itself).
+  That push starts the release by itself. CI's own release commit starts no run, as GitHub ignores pushes made with
+  the workflow's token, so it carries no `[skip ci]`: with it, the push to `main` would start none either.
 
 ## Twitch's React Native screens
 
