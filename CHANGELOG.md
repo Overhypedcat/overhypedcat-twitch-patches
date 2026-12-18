@@ -1,3 +1,9 @@
+## [4.10.2-dev.3](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.10.2-dev.2...v4.10.2-dev.3) (2026-12-18)
+
+### Bug Fixes
+
+* switching the quality unlock on no longer fails with a TLS error through the VPN ([e9764e2](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/e9764e236bfefd16eaa7614739680caefe94659e))
+
 ## [4.10.2-dev.2](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.10.2-dev.1...v4.10.2-dev.2) (2026-12-18)
 
 ### Bug Fixes
