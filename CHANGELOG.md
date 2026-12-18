@@ -1,3 +1,9 @@
+## [4.10.2-dev.2](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.10.2-dev.1...v4.10.2-dev.2) (2026-12-18)
+
+### Bug Fixes
+
+* the quality unlock no longer times out when the VPN's own DNS server stops answering ([77da3d4](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/77da3d4f0adb4487f1f88a2e46bc2cc5144cdc16))
+
 ## [4.10.2-dev.1](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.10.1...v4.10.2-dev.1) (2026-12-18)
 
 ### Bug Fixes
