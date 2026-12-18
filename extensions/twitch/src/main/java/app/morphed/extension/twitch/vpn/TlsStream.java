@@ -27,11 +27,12 @@ final class TlsStream {
     /**
      * A TLS context of its own (one per tunnel): its sessions are never offered to the app's own HTTPS, nor the
      * app's to it. Shared, a session made outside the tunnel was resumed through it, and the other way round, and
-     * failed ("attempt to reuse session in different context").
+     * failed ("attempt to reuse session in different context"). It comes from the provider of the system's own
+     * context: the first provider offering "TLS" can be another one the app brings, whose handshake servers closed.
      */
     static SSLContext newContext() throws IOException {
         try {
-            SSLContext context = SSLContext.getInstance("TLS");
+            SSLContext context = SSLContext.getInstance("TLS", SSLContext.getDefault().getProvider());
             context.init(null, null, null); // (the system's keys and trusted certificates)
             return context;
         } catch (java.security.GeneralSecurityException e) {

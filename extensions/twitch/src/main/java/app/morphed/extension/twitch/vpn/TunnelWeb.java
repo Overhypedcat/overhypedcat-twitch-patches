@@ -192,7 +192,24 @@ public final class TunnelWeb implements Web {
     }
 
     private synchronized javax.net.ssl.SSLContext tls() throws IOException {
-        if (tls == null) tls = TlsStream.newContext();
+        if (tls == null) {
+            tls = TlsStream.newContext();
+            if (DebugLog.isOn()) {
+                StringBuilder providers = new StringBuilder();
+                for (java.security.Provider p : java.security.Security.getProviders()) {
+                    providers.append(providers.length() > 0 ? ", " : "").append(p.getName()).append(' ').append(p.getClass().getName());
+                }
+                String first;
+                try {
+                    first = javax.net.ssl.SSLContext.getInstance("TLS").getProvider().getName();
+                } catch (java.security.NoSuchAlgorithmException e) {
+                    first = "none";
+                }
+                DebugLog.log("VPN: TLS from " + tls.getProvider().getName() + " " + tls.getProvider().getClass().getName() + " ("
+                        + String.join("/", tls.getDefaultSSLParameters().getProtocols()) + "); the first one offering TLS is "
+                        + first + "; providers: " + providers);
+            }
+        }
         return tls;
     }
 

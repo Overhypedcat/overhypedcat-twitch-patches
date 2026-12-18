@@ -1,5 +1,6 @@
 package app.morphed.extension.twitch.vpn;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotSame;
 
 import org.junit.Test;
@@ -14,5 +15,10 @@ public class TlsStreamTest {
         SSLContext other = TlsStream.newContext();
         assertNotSame(one.getClientSessionContext(), other.getClientSessionContext());
         assertNotSame(SSLContext.getDefault().getClientSessionContext(), one.getClientSessionContext());
+    }
+
+    @Test
+    public void theContextComesFromTheSystemsOwnProvider() throws Exception {
+        assertEquals(SSLContext.getDefault().getProvider(), TlsStream.newContext().getProvider());
     }
 }
