@@ -25,7 +25,7 @@ lock and a few player options.
   countries, through your own WireGuard VPN server. Only the streams that gain a quality go through it, and an
   unlocked stream keeps its quality through player reloads and ad breaks. Switched on, it asks for the stream on
   screen through the VPN while it plays on, and loads it again when that offers more, so the higher qualities come
-  without reopening it. A stream tapped right after Twitch starts, which goes on from its
+  without reopening it; switched off, an unlocked stream on screen is loaded again with Twitch's own qualities. A stream tapped right after Twitch starts, which goes on from its
   preview, is loaded again once by itself when it has a higher quality to gain. When a VPN server is too slow for the stream and it keeps running out
   of video, the stream moves to your next server without a reload; with no other server fast enough, it plays
   Twitch's own qualities and the unlock tries again 10 minutes later.

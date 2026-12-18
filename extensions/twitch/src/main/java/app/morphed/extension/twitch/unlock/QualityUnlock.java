@@ -142,10 +142,12 @@ public final class QualityUnlock {
             if (!PatchSettings.QUALITY_UNLOCK.equals(key)) return;
             if (!on) {
                 generation++;
+                String unlockedOnScreen = QualityUnlock.servedThroughVpn; // (kept until its player gets Twitch's own playlist)
                 DECIDED.clear();
                 AHEAD.clear();
                 forgetAddresses();
-                StreamReload.switchedOff();
+                // (an unlocked stream keeps the VPN's playlist until loaded again: it goes back to Twitch's own)
+                StreamReload.switchedOff(BACKGROUND, unlockedOnScreen);
                 BACKGROUND.execute(QualityUnlock::closeTunnel); // (closing sends packets: never on the main thread)
                 publish(new Status(null, false));
             } else {
@@ -174,7 +176,25 @@ public final class QualityUnlock {
     /** A problem the reload of the stream ran into, on the unlock's line (cleared by the next stream's decision). */
     static void reloadFailed(String why) {
         publish(new Status(why, true));
+        if (!PatchSettings.qualityUnlock()) { // (switched off, Options shows no unlock line: said on screen)
+            App.onMain(() -> {
+                Context context = App.application();
+                if (context != null) android.widget.Toast.makeText(context, "Quality unlock: " + why, android.widget.Toast.LENGTH_LONG).show();
+            });
+        }
     }
+
+    /**
+     * The channel whose stream was last given the VPN's playlist, until it is given Twitch's own again: switched
+     * off, it is loaded again (its player keeps the VPN's qualities till then).
+     */
+    private static volatile String servedThroughVpn;
+
+    /** channel's stream was loaded again with Twitch's own playlist, the unlock off (it no longer has the VPN's). */
+    static void servedDirect(String channel) {
+        servedThroughVpn = UnlockMemo.servedAfter(servedThroughVpn, channel, false);
+    }
+
 
     public static Status status() {
         return status;
@@ -467,6 +487,13 @@ public final class QualityUnlock {
      * through the VPN when it offers more), or the same one. Never throws: the stream must play either way.
      */
     public static String master(String usherUrl, String direct, boolean preview) {
+        String chosen = chosenMaster(usherUrl, direct, preview);
+        String channel = preview ? null : channelOf(usherUrl);
+        if (channel != null) servedThroughVpn = UnlockMemo.servedAfter(servedThroughVpn, channel, !chosen.equals(direct));
+        return chosen;
+    }
+
+    private static String chosenMaster(String usherUrl, String direct, boolean preview) {
         String channel = channelOf(usherUrl);
         if (channel == null || preview || !Included.qualityUnlock() || !PatchSettings.qualityUnlock()) return direct;
         long asked = System.currentTimeMillis();

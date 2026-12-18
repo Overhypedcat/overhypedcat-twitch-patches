@@ -120,4 +120,10 @@ final class UnlockMemo {
             kept = null;
         }
     }
+
+    /** Who has the VPN's playlist after channel was given one (throughVpn) or Twitch's own, when served had. */
+    static String servedAfter(String served, String channel, boolean throughVpn) {
+        if (throughVpn) return channel;
+        return channel.equals(served) ? null : served;
+    }
 }

@@ -67,4 +67,13 @@ public class UnlockMemoTest {
         memo.clear();
         assertTrue(memo.isEmpty());
     }
+
+    @Test
+    public void theStreamGivenTheVpnsPlaylistIsKnownUntilItGetsTwitchsOwn() {
+        String served = UnlockMemo.servedAfter(null, "boxyfresh", true);
+        assertEquals("boxyfresh", served);
+        assertEquals("another stream given Twitch's own leaves it", "boxyfresh", UnlockMemo.servedAfter(served, "lol_nemesis", false));
+        assertNull("its own stream given Twitch's own", UnlockMemo.servedAfter(served, "boxyfresh", false));
+        assertEquals("lol_nemesis", UnlockMemo.servedAfter(served, "lol_nemesis", true));
+    }
 }
