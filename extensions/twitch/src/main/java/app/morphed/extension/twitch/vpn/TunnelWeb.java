@@ -24,6 +24,7 @@ public final class TunnelWeb implements Web {
 
     private final IpStack stack;
     private final Map<String, ArrayDeque<Pooled>> idle = new HashMap<>();
+    private javax.net.ssl.SSLContext tls; // made on the first HTTPS request (its own: see TlsStream.newContext)
 
     private static final class Pooled {
         final TcpConnection tcp;
@@ -98,12 +99,17 @@ public final class TunnelWeb implements Web {
         tcp.setTimeout(timeoutMs);
         if (!tls) return new Pooled(tcp, tcp.input, tcp.output);
         try {
-            TlsStream stream = new TlsStream(host, port, tcp.input, tcp.output);
+            TlsStream stream = new TlsStream(tls(), host, port, tcp.input, tcp.output);
             return new Pooled(tcp, stream.input, stream.output);
         } catch (IOException e) {
             tcp.reset();
             throw e;
         }
+    }
+
+    private synchronized javax.net.ssl.SSLContext tls() throws IOException {
+        if (tls == null) tls = TlsStream.newContext();
+        return tls;
     }
 
     @Override

@@ -114,7 +114,7 @@ video player is Amazon IVS, whose classes the extension compiles against through
 - **Quality unlock.** A user-space WireGuard client (Curve25519, ChaCha20-Poly1305, BLAKE2s) with its own TCP/IP
   and TLS stack runs inside the app, so no Android VPN permission is used. Host names are looked up through the
   tunnel, of the config's DNS server and two public ones at once (a VPN's own DNS can go silent while the tunnel
-  works). A stream's master playlist (its list of
+  works). Each tunnel keeps TLS sessions of its own, apart from the app's. A stream's master playlist (its list of
   qualities) is also asked for through the tunnel; when it offers more, that stream's requests go through it, and
   the ad blocker asks for that stream's ad-free copies through it too. A stream that gained nothing is asked again
   after 5 minutes (1 minute after a failure). Switching it on first asks for the watched stream through the tunnel
