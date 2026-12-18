@@ -15,6 +15,7 @@ import java.util.Locale;
 import java.util.Map;
 
 import app.morphed.extension.twitch.net.Web;
+import app.morphed.extension.twitch.patches.DebugLog;
 
 /**
  * HTTP/1.1 through the VPN tunnel. Connections are kept and reused (a stream asks the same few servers every
@@ -69,14 +70,20 @@ public final class TunnelWeb implements Web {
         String outside;
         try {
             for (InetAddress address : names.all(host)) {
-                if (address instanceof Inet4Address) return address.getAddress();
+                if (address instanceof Inet4Address) {
+                    if (DebugLog.isOn()) DebugLog.log("VPN: " + host + " is " + address.getHostAddress() + " (the phone's DNS)");
+                    return address.getAddress();
+                }
             }
             outside = host + " has no IPv4 address";
         } catch (IOException e) {
             outside = e.getMessage();
         }
         try {
-            return stack.resolve(host);
+            byte[] address = stack.resolve(host);
+            if (DebugLog.isOn()) DebugLog.log("VPN: " + host + " is " + InetAddress.getByAddress(address).getHostAddress()
+                    + " (the tunnel's DNS, as the phone's failed: " + outside + ")");
+            return address;
         } catch (IOException e) {
             throw new IOException(outside + "; through the VPN: " + e.getMessage(), e);
         }
@@ -156,10 +163,29 @@ public final class TunnelWeb implements Web {
         TcpConnection tcp = stack.connect(address, port, timeoutMs);
         tcp.setTimeout(timeoutMs);
         if (!tls) return new Pooled(tcp, tcp.input, tcp.output);
+        long[] counted = new long[2]; // bytes sent, received during the handshake (for the debug log)
+        InputStream countingIn = new java.io.FilterInputStream(tcp.input) {
+            @Override
+            public int read(byte[] b, int off, int len) throws IOException {
+                int n = super.read(b, off, len);
+                if (n > 0) counted[1] += n;
+                return n;
+            }
+        };
+        OutputStream countingOut = new java.io.FilterOutputStream(tcp.output) {
+            @Override
+            public void write(byte[] b, int off, int len) throws IOException {
+                out.write(b, off, len);
+                counted[0] += len;
+            }
+        };
+        long started = System.currentTimeMillis();
         try {
-            TlsStream stream = new TlsStream(tls(), host, port, tcp.input, tcp.output);
+            TlsStream stream = new TlsStream(tls(), host, port, countingIn, countingOut);
             return new Pooled(tcp, stream.input, stream.output);
         } catch (IOException e) {
+            if (DebugLog.isOn()) DebugLog.log("VPN: TLS with " + host + " failed after " + (System.currentTimeMillis() - started)
+                    + " ms, " + counted[0] + " bytes sent and " + counted[1] + " received: " + e);
             tcp.reset();
             throw e;
         }
