@@ -1,3 +1,9 @@
+## [4.10.2-dev.7](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.10.2-dev.6...v4.10.2-dev.7) (2026-12-18)
+
+### Bug Fixes
+
+* the quality unlock looks Twitch's servers up as seen from the VPN and tries every address ([ed4517d](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/ed4517d8a8556fec73106a6169a723c5c485f496))
+
 ## [4.10.2-dev.6](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.10.2-dev.5...v4.10.2-dev.6) (2026-12-18)
 
 ### Bug Fixes
