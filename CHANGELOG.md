@@ -1,3 +1,9 @@
+## [4.10.3-dev.1](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.10.2...v4.10.3-dev.1) (2026-12-18)
+
+### Bug Fixes
+
+* switching the quality unlock off brings the stream back to Twitch's own qualities ([1e20fdc](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/1e20fdce4c75dd063a8d47bb4c75394142a4c052))
+
 ## [4.10.2](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.10.1...v4.10.2) (2026-12-18)
 
 ### Bug Fixes
