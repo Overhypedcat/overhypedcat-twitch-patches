@@ -137,7 +137,7 @@ final class StreamReload {
             if (!direct.isOk()) throw new java.io.IOException("Twitch answered " + direct.status + " for " + channel + "'s playlist");
             if (!current(mine)) return;
             if (!QualityUnlock.decideAhead(load, direct.body)) {
-                DebugLog.log("Quality unlock: " + channel + " not loaded again, the VPN gave it nothing more");
+                DebugLog.log("Quality unlock: " + channel + " not loaded again, the VPN gave it nothing more or failed (the line says which)");
                 return;
             }
         }

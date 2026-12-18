@@ -5,6 +5,7 @@ import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -158,7 +159,7 @@ public final class IpStack {
                 byte[] payload = new byte[size - 8];
                 System.arraycopy(packet, at + 8, payload, 0, payload.length);
                 synchronized (slot) {
-                    slot[0] = payload;
+                    if (slot[0] == null) slot[0] = payload; // (asked of several servers: the first answer stands)
                     slot.notifyAll();
                 }
             }
@@ -208,11 +209,11 @@ public final class IpStack {
             CachedName cached = names.get(host);
             if (cached != null && cached.until > System.currentTimeMillis()) return cached.address;
         }
-        byte[] server = dnsServer != null ? dnsServer : new byte[]{1, 1, 1, 1};
+        List<byte[]> servers = dnsServers(dnsServer);
         IOException last = null;
         for (int attempt = 0; attempt < 3; attempt++) {
             try {
-                byte[] answer = udpExchange(server, 53, Dns.query(host, random.nextInt() & 0xffff), 2000);
+                byte[] answer = udpExchange(servers, 53, Dns.query(host, random.nextInt() & 0xffff), 2000);
                 Dns.Answer parsed = Dns.parse(answer);
                 if (parsed.address == null) throw new UnknownHostException(host + " has no IPv4 address through the VPN");
                 synchronized (names) {
@@ -229,26 +230,34 @@ public final class IpStack {
         throw new IOException("The VPN's DNS server didn't answer for " + host, last);
     }
 
-    private byte[] udpExchange(byte[] server, int port, byte[] query, int timeoutMs) throws IOException {
-        int localPort;
+    /**
+     * The DNS servers asked, all at once, through the tunnel: the config's own first, then two public ones (a VPN's
+     * own DNS can stop answering while the tunnel works; asked through the tunnel, they answer for the VPN's place).
+     */
+    static List<byte[]> dnsServers(byte[] configured) {
+        List<byte[]> servers = new ArrayList<>();
+        if (configured != null) servers.add(configured);
+        for (byte[] known : new byte[][]{{1, 1, 1, 1}, {8, 8, 8, 8}}) {
+            if (configured == null || !Arrays.equals(configured, known)) servers.add(known);
+        }
+        return servers;
+    }
+
+    /** Sends query to every server (each from its own port) and gives the first answer that comes. */
+    private byte[] udpExchange(List<byte[]> servers, int port, byte[] query, int timeoutMs) throws IOException {
         byte[][] slot = new byte[1][];
-        do {
-            localPort = freePort();
-        } while (udpReplies.putIfAbsent(localPort, slot) != null);
+        List<Integer> ports = new ArrayList<>();
         try {
-            byte[] udp = new byte[8 + query.length];
-            udp[0] = (byte) (localPort >>> 8);
-            udp[1] = (byte) localPort;
-            udp[2] = (byte) (port >>> 8);
-            udp[3] = (byte) port;
-            udp[4] = (byte) (udp.length >>> 8);
-            udp[5] = (byte) udp.length;
-            System.arraycopy(query, 0, udp, 8, query.length);
-            int sum = checksum(udp, 0, udp.length, pseudoHeaderSum(server, PROTO_UDP, udp.length));
-            if (sum == 0) sum = 0xffff;
-            udp[6] = (byte) (sum >>> 8);
-            udp[7] = (byte) sum;
-            if (!sendIp(PROTO_UDP, server, udp, udp.length)) throw new IOException("The VPN tunnel isn't up");
+            boolean sent = false;
+            for (byte[] server : servers) {
+                int localPort;
+                do {
+                    localPort = freePort();
+                } while (udpReplies.putIfAbsent(localPort, slot) != null);
+                ports.add(localPort);
+                sent |= sendUdp(server, localPort, port, query);
+            }
+            if (!sent) throw new IOException("The VPN tunnel isn't up");
             long deadline = System.currentTimeMillis() + timeoutMs;
             synchronized (slot) {
                 while (slot[0] == null) {
@@ -264,8 +273,24 @@ public final class IpStack {
                 return slot[0];
             }
         } finally {
-            udpReplies.remove(localPort);
+            for (int localPort : ports) udpReplies.remove(localPort);
         }
+    }
+
+    private boolean sendUdp(byte[] server, int localPort, int port, byte[] query) {
+        byte[] udp = new byte[8 + query.length];
+        udp[0] = (byte) (localPort >>> 8);
+        udp[1] = (byte) localPort;
+        udp[2] = (byte) (port >>> 8);
+        udp[3] = (byte) port;
+        udp[4] = (byte) (udp.length >>> 8);
+        udp[5] = (byte) udp.length;
+        System.arraycopy(query, 0, udp, 8, query.length);
+        int sum = checksum(udp, 0, udp.length, pseudoHeaderSum(server, PROTO_UDP, udp.length));
+        if (sum == 0) sum = 0xffff;
+        udp[6] = (byte) (sum >>> 8);
+        udp[7] = (byte) sum;
+        return sendIp(PROTO_UDP, server, udp, udp.length);
     }
 
     /** DNS queries and answers, type A only. */

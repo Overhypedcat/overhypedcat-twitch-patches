@@ -239,6 +239,65 @@ public class IpStackTest {
     }
 
     @Test
+    public void theConfigsDnsAndTwoPublicOnesAreAskedOnce() {
+        List<byte[]> servers = IpStack.dnsServers(new byte[]{10, 2, 0, 1});
+        assertEquals(3, servers.size());
+        assertArrayEquals(new byte[]{10, 2, 0, 1}, servers.get(0));
+        assertEquals("a public one already configured isn't asked twice", 2, IpStack.dnsServers(new byte[]{1, 1, 1, 1}).size());
+        assertEquals(2, IpStack.dnsServers(null).size());
+    }
+
+    @Test
+    public void aSilentVpnDnsIsCoveredByAPublicOneAskedAtTheSameTime() throws Exception {
+        FakeLink link = new FakeLink();
+        IpStack stack = new IpStack(LOCAL, new byte[]{10, 2, 0, 1}, 1420, link);
+        byte[][] resolved = new byte[1][];
+        Thread asking = new Thread(() -> {
+            try {
+                resolved[0] = stack.resolve("gql.twitch.tv");
+            } catch (IOException e) {
+                resolved[0] = new byte[0];
+            }
+        });
+        asking.start();
+        // The three queries go out together; only 8.8.8.8 answers.
+        byte[] fromPublic = null;
+        for (int i = 0; i < 3; i++) {
+            byte[] packet = link.sent.poll(2, TimeUnit.SECONDS);
+            assertTrue("a query to each server", packet != null && packet[9] == IpStack.PROTO_UDP);
+            if (packet[16] == 8) fromPublic = packet;
+        }
+        assertTrue(fromPublic != null);
+        int localPort = ((fromPublic[20] & 0xff) << 8) | (fromPublic[21] & 0xff);
+        byte[] query = java.util.Arrays.copyOfRange(fromPublic, 28, fromPublic.length);
+        ByteArrayOutputStream dns = new ByteArrayOutputStream();
+        dns.write(query, 0, 2);
+        dns.write(new byte[]{(byte) 0x81, (byte) 0x80, 0, 1, 0, 1, 0, 0, 0, 0}, 0, 10);
+        dns.write(query, 12, query.length - 12);
+        dns.write(new byte[]{(byte) 0xc0, 0x0c, 0, 1, 0, 1, 0, 0, 1, 0x2c, 0, 4, (byte) 151, 101, 2, (byte) 167}, 0, 16);
+        byte[] payload = dns.toByteArray();
+        byte[] reply = new byte[28 + payload.length];
+        reply[0] = 0x45;
+        reply[2] = (byte) (reply.length >>> 8);
+        reply[3] = (byte) reply.length;
+        reply[8] = 64;
+        reply[9] = (byte) IpStack.PROTO_UDP;
+        System.arraycopy(new byte[]{8, 8, 8, 8}, 0, reply, 12, 4);
+        System.arraycopy(LOCAL, 0, reply, 16, 4);
+        reply[20] = 0;
+        reply[21] = 53;
+        reply[22] = (byte) (localPort >>> 8);
+        reply[23] = (byte) localPort;
+        reply[24] = (byte) ((8 + payload.length) >>> 8);
+        reply[25] = (byte) (8 + payload.length);
+        System.arraycopy(payload, 0, reply, 28, payload.length);
+        stack.receive(reply, 0, reply.length);
+        asking.join(3000);
+        assertArrayEquals(new byte[]{(byte) 151, 101, 2, (byte) 167}, resolved[0]);
+        stack.close();
+    }
+
+    @Test
     public void ipLiteralsNeedNoDns() throws IOException {
         IpStack stack = new IpStack(LOCAL, null, 1420, new FakeLink());
         assertArrayEquals(new byte[]{1, 1, 1, 1}, stack.resolve("1.1.1.1"));
