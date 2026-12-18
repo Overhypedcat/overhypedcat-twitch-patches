@@ -112,9 +112,14 @@ video player is Amazon IVS, whose classes the extension compiles against through
   counted in) against the limit, 5 ms look-ahead, 1.5 ms attack, 0.1 s hold, 0.2 s release. It reports the loudest
   level 20 times a second, only for the stream being heard; the graph draws them and shows a pause as silence.
 - **Quality unlock.** A user-space WireGuard client (Curve25519, ChaCha20-Poly1305, BLAKE2s) with its own TCP/IP
-  and TLS stack runs inside the app, so no Android VPN permission is used. Host names are looked up with the phone's
-  own DNS (Twitch judges a request by the address it comes from, which stays the VPN's), and only when that fails
-  through the tunnel, of the config's DNS server and two public ones at once. Each tunnel keeps TLS sessions of its own, apart from the app's. A stream's master playlist (its list of
+  and TLS stack runs inside the app, so no Android VPN permission is used. Host names are looked up for the
+  VPN's place, as a name's addresses differ by place and one given for the phone's can refuse a connection that comes
+  from the VPN's: over HTTPS through the tunnel at 1.1.1.1, then 8.8.8.8, then of the config's DNS server through the
+  tunnel, and last of the phone's own DNS. Each is waited for 2 s at most and left behind after that; one that
+  failed with its whole 2 s is left out for a minute. An answer asked through the tunnel is kept for that server as
+  long as it holds (30 s to 10 minutes), the phone's for its tunnel only (a minute). Every address of a name is tried
+  until one connects, one that failed is tried last from then on, and once all of them failed the name is asked
+  anew. Each tunnel keeps TLS sessions of its own, apart from the app's. A stream's master playlist (its list of
   qualities) is also asked for through the tunnel; when it offers more, that stream's requests go through it, and
   the ad blocker asks for that stream's ad-free copies through it too. A stream that gained nothing is asked again
   after 5 minutes (1 minute after a failure). Switching it on first asks for the watched stream through the tunnel
