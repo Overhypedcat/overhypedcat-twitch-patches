@@ -4,6 +4,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.Inet4Address;
+import java.net.InetAddress;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
@@ -39,8 +41,64 @@ public final class TunnelWeb implements Web {
         }
     }
 
+    /** A host name's addresses, looked up outside the tunnel. */
+    interface Names {
+        InetAddress[] all(String host) throws IOException;
+    }
+
+    private static final long LOOKUP_MS = 3000;
+    private final Names names;
+
     public TunnelWeb(IpStack stack) {
+        this(stack, TunnelWeb::systemNames);
+    }
+
+    TunnelWeb(IpStack stack, Names names) {
         this.stack = stack;
+        this.names = names;
+    }
+
+    /**
+     * A host's IPv4 address: from the phone's own DNS (the one the app uses for its own requests), else asked
+     * through the tunnel. Only the connection has to come from the VPN's address, as Twitch judges a request by
+     * where it comes from; DNS through the tunnel (UDP) was seen to go unanswered for whole seconds at a time.
+     */
+    byte[] address(String host) throws IOException {
+        byte[] literal = WgConfig.ipv4(host);
+        if (literal != null) return literal;
+        String outside;
+        try {
+            for (InetAddress address : names.all(host)) {
+                if (address instanceof Inet4Address) return address.getAddress();
+            }
+            outside = host + " has no IPv4 address";
+        } catch (IOException e) {
+            outside = e.getMessage();
+        }
+        try {
+            return stack.resolve(host);
+        } catch (IOException e) {
+            throw new IOException(outside + "; through the VPN: " + e.getMessage(), e);
+        }
+    }
+
+    /** The system's lookup, waited for at most LOOKUP_MS (it has no limit of its own). */
+    static InetAddress[] systemNames(String host) throws IOException {
+        java.util.concurrent.FutureTask<InetAddress[]> task = new java.util.concurrent.FutureTask<>(() -> InetAddress.getAllByName(host));
+        Thread thread = new Thread(task, "TwitchMorphed-tunnel-dns");
+        thread.setDaemon(true);
+        thread.start();
+        try {
+            return task.get(LOOKUP_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (java.util.concurrent.TimeoutException e) {
+            task.cancel(true);
+            throw new IOException(host + " couldn't be looked up in time");
+        } catch (java.util.concurrent.ExecutionException e) {
+            throw new IOException(host + " couldn't be looked up: " + e.getCause().getMessage());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Interrupted");
+        }
     }
 
     private Pooled take(String key) {
@@ -94,7 +152,7 @@ public final class TunnelWeb implements Web {
     }
 
     private Pooled open(String host, int port, boolean tls, int timeoutMs) throws IOException {
-        byte[] address = stack.resolve(host);
+        byte[] address = address(host);
         TcpConnection tcp = stack.connect(address, port, timeoutMs);
         tcp.setTimeout(timeoutMs);
         if (!tls) return new Pooled(tcp, tcp.input, tcp.output);
