@@ -1,3 +1,9 @@
+## [4.10.2-dev.1](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.10.1...v4.10.2-dev.1) (2026-12-18)
+
+### Bug Fixes
+
+* switching the quality unlock on asks for the stream through the VPN while it plays, and reloads it only when that offers more ([4f99fd7](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/4f99fd731771c655e2d404f3f36a589a3b38ba89))
+
 ## [4.10.1](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.10.0...v4.10.1) (2026-12-17)
 
 ### Bug Fixes
