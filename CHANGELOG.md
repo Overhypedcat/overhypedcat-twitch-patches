@@ -1,3 +1,9 @@
+## [4.10.2-dev.4](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.10.2-dev.3...v4.10.2-dev.4) (2026-12-18)
+
+### Bug Fixes
+
+* the quality unlock looks up Twitch's host names with the phone's own DNS ([06b02ea](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/06b02ead438b1068d231dc0d12bad9fff7da414a))
+
 ## [4.10.2-dev.3](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.10.2-dev.2...v4.10.2-dev.3) (2026-12-18)
 
 ### Bug Fixes
