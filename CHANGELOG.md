@@ -1,3 +1,9 @@
+## [4.10.2-dev.6](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.10.2-dev.5...v4.10.2-dev.6) (2026-12-18)
+
+### Bug Fixes
+
+* the quality unlock's TLS through the VPN uses the system's own TLS library ([a8874af](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/a8874af20204d6d43efa58383ea838f03e07b8bf))
+
 ## [4.10.2-dev.5](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.10.2-dev.4...v4.10.2-dev.5) (2026-12-18)
 
 ### Bug Fixes
