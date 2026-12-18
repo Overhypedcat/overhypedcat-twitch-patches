@@ -8,6 +8,30 @@ import org.junit.Test;
 
 public class UnlockMemoTest {
     @Test
+    public void aPlaylistDecidedAheadIsGivenOnceToItsOwnStream() {
+        UnlockMemo.Ahead ahead = new UnlockMemo.Ahead(30_000);
+        ahead.put("a", java.util.Collections.singletonList("1440p60"), "master", 1_000);
+        assertTrue(ahead.has("a", 1_000));
+        assertNull("another stream's", ahead.take("b", 1_000));
+        UnlockMemo.Ahead.Kept kept = ahead.take("a", 2_000);
+        assertEquals("master", kept.master);
+        assertEquals(java.util.Collections.singletonList("1440p60"), kept.extra);
+        assertNull("given once", ahead.take("a", 2_000));
+    }
+
+    @Test
+    public void aPlaylistDecidedAheadIsDroppedWhenTooOldOrCleared() {
+        UnlockMemo.Ahead ahead = new UnlockMemo.Ahead(30_000);
+        ahead.put("a", java.util.Collections.emptyList(), "master", 0);
+        assertNull(ahead.take("a", 30_000));
+        ahead.put("a", java.util.Collections.emptyList(), "master", 0);
+        ahead.put("b", java.util.Collections.emptyList(), "other", 0);
+        assertNull("the later stream's replaces it", ahead.take("a", 1));
+        ahead.clear();
+        assertNull(ahead.take("b", 1));
+    }
+
+    @Test
     public void nothingToUnlockIsHeldFiveMinutesAFailureOne() {
         UnlockMemo memo = new UnlockMemo();
         memo.direct("a", false, 0);

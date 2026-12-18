@@ -16,6 +16,7 @@ import app.morphed.extension.twitch.Messages;
 import app.morphed.extension.twitch.adblock.AccessTokenClient;
 import app.morphed.extension.twitch.adblock.AdBlocker;
 import app.morphed.extension.twitch.adblock.BackupStreamFinder;
+import app.morphed.extension.twitch.adblock.Http;
 import app.morphed.extension.twitch.adblock.UrlConnectionHttp;
 import app.morphed.extension.twitch.patches.DebugLog;
 import app.morphed.extension.twitch.patches.PlayerRefresher;
@@ -128,6 +129,17 @@ final class StreamReload {
             if (fresh == null) throw new java.io.IOException("Twitch gave no new token for " + channel);
             load = BackupStreamFinder.usherUrl(url, fresh);
             DebugLog.log("Quality unlock: a new token asked for the stream, as " + type);
+        }
+        if (TO_UNLOCK.equals(orElse)) {
+            // Decided first, while it plays on: loading it again only helps when the VPN offers more (a failed or
+            // empty decision would bring back the same list), and the load then gets that playlist at once.
+            Http.Response direct = new UrlConnectionHttp().get(load, java.util.Collections.emptyMap());
+            if (!direct.isOk()) throw new java.io.IOException("Twitch answered " + direct.status + " for " + channel + "'s playlist");
+            if (!current(mine)) return;
+            if (!QualityUnlock.decideAhead(load, direct.body)) {
+                DebugLog.log("Quality unlock: " + channel + " not loaded again, the VPN gave it nothing more");
+                return;
+            }
         }
         String address = load;
         App.onMain(() -> {
