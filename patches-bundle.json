@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-18T19:24:51",
-  "description": "## [4.10.2-dev.4](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.10.2-dev.3...v4.10.2-dev.4) (2026-12-18)\n\n### Bug Fixes\n\n* the quality unlock looks up Twitch's host names with the phone's own DNS ([06b02ea](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/06b02ead438b1068d231dc0d12bad9fff7da414a))",
-  "download_url": "https://github.com/Overhypedcat/overhypedcat-twitch-patches/releases/download/v4.10.2-dev.4/patches-4.10.2-dev.4.mpp",
+  "created_at": "2026-12-18T19:37:21",
+  "description": "## [4.10.2-dev.5](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.10.2-dev.4...v4.10.2-dev.5) (2026-12-18)\n\n### Bug Fixes\n\n* the debug log shows where the quality unlock's connections through the VPN fail ([0bed431](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/0bed43146e92925178d4990811af0d1ec4595d80))",
+  "download_url": "https://github.com/Overhypedcat/overhypedcat-twitch-patches/releases/download/v4.10.2-dev.5/patches-4.10.2-dev.5.mpp",
   "signature_download_url": "",
-  "version": "4.10.2-dev.4"
+  "version": "4.10.2-dev.5"
 }

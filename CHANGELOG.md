@@ -1,3 +1,9 @@
+## [4.10.2-dev.5](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.10.2-dev.4...v4.10.2-dev.5) (2026-12-18)
+
+### Bug Fixes
+
+* the debug log shows where the quality unlock's connections through the VPN fail ([0bed431](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/0bed43146e92925178d4990811af0d1ec4595d80))
+
 ## [4.10.2-dev.4](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.10.2-dev.3...v4.10.2-dev.4) (2026-12-18)
 
 ### Bug Fixes
