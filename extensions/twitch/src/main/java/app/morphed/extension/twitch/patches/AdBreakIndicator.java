@@ -19,6 +19,7 @@ import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
+import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
 import android.widget.FrameLayout;
 import android.widget.TextView;
@@ -33,6 +34,7 @@ import java.util.Map;
 
 import app.morphed.extension.twitch.adblock.AdCountdown;
 import app.morphed.extension.twitch.adblock.Problem;
+import app.morphed.extension.twitch.ui.FullScreenStart;
 import app.morphed.extension.twitch.ui.Windows;
 
 /**
@@ -53,7 +55,13 @@ final class AdBreakIndicator {
     private final Problem.Reporter problems;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable hideRunnable = this::endAll;
-    private final View.OnLayoutChangeListener follow = (view, l, t, r, b, ol, ot, or, ob) -> replace();
+    /** Every frame: the video also moves with what's around it, shrinking to the mini player say, not laid out anew. */
+    private final ViewTreeObserver.OnPreDrawListener follow = () -> {
+        replace();
+        return true;
+    };
+    /** The window the label is in, whose frames are followed. */
+    private WeakReference<View> followed = new WeakReference<>(null);
     private WeakReference<Activity> resumedActivity = new WeakReference<>(null);
     private WeakReference<View> video = new WeakReference<>(null);
     private boolean callbacksRegistered;
@@ -240,7 +248,8 @@ final class AdBreakIndicator {
                     ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
             video = new WeakReference<>(surface);
             // Follows the video into full screen and back, and through rotations.
-            surface.addOnLayoutChangeListener(follow);
+            host.getViewTreeObserver().addOnPreDrawListener(follow);
+            followed = new WeakReference<>(host);
             DebugLog.log("Label shown: " + text + " in " + host.getClass().getSimpleName()
                     + " over " + surface.getClass().getSimpleName() + " " + describe(surface));
         }
@@ -257,7 +266,7 @@ final class AdBreakIndicator {
         safely(() -> {
             View surface = video.get();
             if (label == null || surface == null || !(label.getParent() instanceof ViewGroup)) return;
-            if (visibleArea(surface) == 0) {
+            if (visibleArea(surface) == 0 || inPictureInPicture(surface)) {
                 hideNow();
                 return;
             }
@@ -277,8 +286,9 @@ final class AdBreakIndicator {
     }
 
     private void hideLabel() {
-        View surface = video.get();
-        if (surface != null) surface.removeOnLayoutChangeListener(follow);
+        View window = followed.get();
+        if (window != null) window.getViewTreeObserver().removeOnPreDrawListener(follow);
+        followed = new WeakReference<>(null);
         video = new WeakReference<>(null);
         if (label != null) {
             DebugLog.log("Label hidden");
@@ -349,6 +359,7 @@ final class AdBreakIndicator {
         if (activity != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && activity.isInPictureInPictureMode()) {
             return true;
         }
+        if (FullScreenStart.inMiniPlayer(video)) return true;
         View root = video.getRootView();
         if (root == null) return false;
         Rect visible = new Rect();
