@@ -37,6 +37,11 @@ file holds what is specific to this project.
   That push starts the release by itself. CI's own release commit starts no run, as GitHub ignores pushes made with
   the workflow's token, so it carries no `[skip ci]`: with it, the push to `main` would start none either.
 
+## Decisions
+
+- Blocked ads are never told in a toast: only by the label on the stream's video and the line under the Ad blocker
+  switch. With no video on screen (Home, audio only) nothing is shown.
+
 ## Twitch's React Native screens
 
 - Home and the stream screen (theatre, chat) are React Native (Hermes bytecode bundle, Fabric). Their views carry

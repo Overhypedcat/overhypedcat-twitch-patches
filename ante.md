@@ -168,7 +168,7 @@ Patches for the Twitch Android app, applied with Morphe. They block the ads Twit
 - kind: page (one page, screen or window of a frontend)
 - in: P2 [Patched Twitch app]
 - does: Views added into the React Native and native player controls, following them on every frame
-- shows: Ad label ("Blocking ads (480p)", "Ad blocked"), "No ad-free feed found, ad ends in 1:23" while an ad with no ad-free copy is served empty and the stream holds its last picture (counted by the clock, only ever down; past its end, "ad ending, the stream is coming back"), "Waiting for ad-free feed, ad ends in 1:23" while a search for a copy still runs; the label takes no touches and nothing covers the player, song pill beside the viewer count ("Listening", "Removing song", "Retrying 6 s" or the problem), padlock in full screen
+- shows: Ad label ("Blocking ads (480p)", "Ad blocked"), "No ad-free feed found, ad ends in 1:23" while an ad with no ad-free copy is served empty and the stream holds its last picture (counted by the clock, only ever down; past its end, "ad ending, the stream is coming back"), "Waiting for ad-free feed, ad ends in 1:23" while a search for a copy still runs; the label takes no touches and nothing covers the player, and with no video of the stream on screen (Home, audio only) nothing is shown, never a toast; song pill beside the viewer count ("Listening", "Removing song", "Retrying 6 s" or the problem), padlock in full screen
 - actions: Lock the screen with the padlock; tap three times to unlock
 
 ### P20: Player HTTP hook
