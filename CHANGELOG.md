@@ -1,3 +1,10 @@
+## [4.10.4-dev.1](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.10.3...v4.10.4-dev.1) (2026-12-22)
+
+### Bug Fixes
+
+* a blocked ad is never told in a toast ([6009f2e](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/6009f2e946bf6048ece37932113194e4ac1ac97a))
+* the ad blocker's E2 message says the stream holds its last picture, not that ads play under a cover ([6eb7261](https://github.com/Overhypedcat/overhypedcat-twitch-patches/commit/6eb7261612639a01d9666684720572c3706f4b1f))
+
 ## [4.10.3](https://github.com/Overhypedcat/overhypedcat-twitch-patches/compare/v4.10.2...v4.10.3) (2026-12-18)
 
 ### Bug Fixes
