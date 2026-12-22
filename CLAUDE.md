@@ -7,8 +7,9 @@ file holds what is specific to this project.
 
 ## Related
 
-- Mor (`C:\Apps\Mor Asistant`): the desktop browser extension with the same features. This project follows it: Twitch
-  Morphed gives the same experience as Mor, except where Android does not need a feature.
+- Mor (`C:\Apps\Mor Asistant` on Windows, `~/Projects/Mor` on Fedora): the desktop browser extension with the
+  same features. This project follows it: Twitch Morphed gives the same experience as Mor, except where Android does
+  not need a feature.
 - Mor is never named in what users see: commit messages (they become the release notes and CHANGELOG), README,
   patch names and descriptions. Describe the change itself.
 - `ante.md` in this folder is the Ante spec; it follows the code (update and push it with every change).
@@ -26,6 +27,9 @@ file holds what is specific to this project.
 - Tests: `gradlew :extensions:twitch:testDebugUnitTest :patches:test`. Bundle: `gradlew buildAndroid`, run last (the
   test task rebuilds the bundle without the Android code); result `patches/build/libs/patches-<version>.mpp`.
 - Needs JDK 21, the Android SDK, and `GITHUB_ACTOR`/`GITHUB_TOKEN` with `read:packages`.
+- On Fedora: Temurin 21 (`/usr/lib/jvm/temurin-21-jdk`, set for Gradle in `~/.gradle/gradle.properties`), the SDK in
+  `~/Android/Sdk` (`local.properties`), `adb` from Fedora's android-tools. The token comes from gh:
+  `GITHUB_ACTOR=Overhypedcat GITHUB_TOKEN=$(gh auth token) ./gradlew ...`.
 - Releases are made by semantic-release in CI (`.releaserc`, `.github/workflows/release.yml`): a `feat:`/`fix:` push
   to `dev` makes a pre-release (`vX.Y.Z-dev.N`), to `main` a release. CI adds a `chore: Release ...` commit,
   so fetch and rebase before pushing.
