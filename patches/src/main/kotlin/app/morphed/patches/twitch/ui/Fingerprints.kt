@@ -21,3 +21,14 @@ object ScreenOrientationModuleFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.CONSTRUCTOR),
     returnType = "V",
 )
+
+/**
+ * A script sends one of React Native's vertical lists somewhere: the manager's own method, kept by name. Its first
+ * parameter is the list's class, whose own name isn't kept.
+ */
+object ScrollViewScrollToFingerprint : Fingerprint(
+    definingClass = "Lcom/facebook/react/views/scroll/ReactScrollViewManager;",
+    name = "scrollTo",
+    returnType = "V",
+    custom = { method, _ -> method.parameterTypes.size == 2 && method.parameterTypes[0].toString() != "Ljava/lang/Object;" },
+)
